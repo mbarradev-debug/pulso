@@ -7,11 +7,12 @@ import type {
 
 const BASE_URL = 'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx';
 const REQUEST_TIMEOUT_MS = 8000;
-// Debe coincidir con `export const revalidate` en los Route Handlers que usan
-// este cliente (app/api/indicadores/route.ts y .../[codigo]/[anio]/route.ts)
-// — ese valor tiene que ser un literal estatico, no puede importar esta
-// constante, asi que hay que mantenerlos sincronizados a mano.
-const REVALIDATE_SECONDS = 300;
+// Ventana del Data Cache de cada `fetch` a Banco Central. Debe coincidir con
+// `export const revalidate` en app/api/indicadores/route.ts: ese valor tiene
+// que ser un literal estatico y no puede importar esta constante, asi que se
+// sincroniza a mano. La ruta del historico es dinamica y la importa para su
+// Cache-Control.
+export const REVALIDATE_SECONDS = 300;
 
 interface SerieMeta {
   codigoSerie: string;
