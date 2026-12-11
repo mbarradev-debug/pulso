@@ -38,7 +38,7 @@ The Banco Central series code behind each indicator is in `lib/bcentral-client.t
 
 ## API
 
-Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached for up to 5 minutes (`revalidate = 300`).
+Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached for up to 5 minutes (300 seconds). Error responses from the history endpoint are never cached (`Cache-Control: no-store`).
 
 ### `GET /api/indicadores`
 

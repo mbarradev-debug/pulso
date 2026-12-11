@@ -55,7 +55,8 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
 - Keep the per-indicator fallback in `lib/indicadores-snapshot.ts`: if one series fails, the others are still served, and the failed one falls back to its last good value.
 - Keep strict TypeScript. No `any`, and no disabled type or lint checks.
 - Add or update tests next to the code you change (`*.test.ts` / `*.test.tsx`). Unit tests mock `fetch` and must never hit the real Banco Central API.
-- Keep the 300-second `revalidate` literal in both route handlers equal to `REVALIDATE_SECONDS` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
+- Keep the 300-second `revalidate` literal in `app/api/indicadores/route.ts` equal to `REVALIDATE_SECONDS` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
+- Keep the history route (`app/api/indicadores/[codigo]/[anio]/route.ts`) dynamic, without `force-static` or `revalidate`. Its Banco Central calls are cached by the `fetch` Data Cache; its 200 responses send `Cache-Control: public, s-maxage=300, stale-while-revalidate=300`, and its 400 and 502 responses send `no-store`.
 - Follow the existing conventions:
   - Domain identifiers and UI text are in Spanish (`indicador`, `anio`, `favoritos`).
   - Imports use the `@/` alias.

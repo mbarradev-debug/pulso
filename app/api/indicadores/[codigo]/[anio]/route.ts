@@ -1,14 +1,25 @@
 import { NextResponse } from 'next/server';
-import { BancoCentralApiError, getSerieHistorica } from '@/lib/bcentral-client';
+import { BancoCentralApiError, REVALIDATE_SECONDS, getSerieHistorica } from '@/lib/bcentral-client';
 import { INDICADOR_CODIGOS, type IndicadorCodigo } from '@/types/indicador';
 
-// Los Route Handlers no cachean por defecto en esta version de Next.js (sin
-// Cache Components): hace falta "dynamic = 'force-static'" ademas del
-// `next.revalidate` en el fetch de lib/bcentral-client.ts para que el
-// resultado efectivamente participe del cache. El numero debe coincidir con
-// REVALIDATE_SECONDS alla.
-export const dynamic = 'force-static';
-export const revalidate = 300;
+// Ruta dinamica: no usa `dynamic = 'force-static'` ni `revalidate`. Con
+// segmentos dinamicos eso convertia cada `codigo/anio` en una entrada ISR que
+// guardaba en cache tambien los 400 y 502, incluso para rutas invalidas. La
+// cache vive en dos lugares:
+// - el `fetch` a Banco Central usa el Data Cache (`next.revalidate` en
+//   lib/bcentral-client.ts), asi que no se repiten llamadas dentro de la
+//   ventana aunque la ruta se ejecute en cada peticion;
+// - las respuestas 200 llevan un Cache-Control explicito para el CDN, y los
+//   errores llevan `no-store` para que nunca se guarden.
+const CACHE_CONTROL_OK = `public, s-maxage=${REVALIDATE_SECONDS}, stale-while-revalidate=${REVALIDATE_SECONDS}`;
+const CACHE_CONTROL_ERROR = 'no-store';
+
+function respuestaError(error: string, status: 400 | 502) {
+  return NextResponse.json(
+    { error },
+    { status, headers: { 'Cache-Control': CACHE_CONTROL_ERROR } },
+  );
+}
 
 const MIN_ANIO = 1970;
 
@@ -39,20 +50,18 @@ export async function GET(
   const { codigo, anio } = await params;
 
   if (!isIndicadorCodigo(codigo)) {
-    return NextResponse.json(
-      { error: `codigo invalido: ${codigo}. Valores soportados: ${INDICADOR_CODIGOS.join(', ')}` },
-      { status: 400 },
+    return respuestaError(
+      `codigo invalido: ${codigo}. Valores soportados: ${INDICADOR_CODIGOS.join(', ')}`,
+      400,
     );
   }
 
   const anioNum = /^\d{4}$/.test(anio) ? Number(anio) : NaN;
   const anioMaximo = new Date().getFullYear();
   if (Number.isNaN(anioNum) || anioNum < MIN_ANIO || anioNum > anioMaximo) {
-    return NextResponse.json(
-      {
-        error: `anio invalido: ${anio}. Debe ser un numero de 4 digitos entre ${MIN_ANIO} y ${anioMaximo}`,
-      },
-      { status: 400 },
+    return respuestaError(
+      `anio invalido: ${anio}. Debe ser un numero de 4 digitos entre ${MIN_ANIO} y ${anioMaximo}`,
+      400,
     );
   }
 
@@ -60,16 +69,16 @@ export async function GET(
 
   try {
     const historico = await getSerieHistorica(codigo, firstdate, lastdate);
-    return NextResponse.json(historico, { status: 200 });
+    return NextResponse.json(historico, {
+      status: 200,
+      headers: { 'Cache-Control': CACHE_CONTROL_OK },
+    });
   } catch (error) {
     if (error instanceof BancoCentralApiError) {
-      return NextResponse.json(
-        { error: `Banco Central fallo para ${codigo}: ${error.message}` },
-        { status: 502 },
-      );
+      return respuestaError(`Banco Central fallo para ${codigo}: ${error.message}`, 502);
     }
     const message =
       error instanceof Error ? error.message : 'Error desconocido al consultar Banco Central';
-    return NextResponse.json({ error: message }, { status: 502 });
+    return respuestaError(message, 502);
   }
 }

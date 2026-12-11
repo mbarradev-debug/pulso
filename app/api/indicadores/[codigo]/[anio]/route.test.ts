@@ -141,4 +141,46 @@ describe('GET /api/indicadores/[codigo]/[anio]', () => {
     const body = (await response.json()) as { error: string };
     expect(body.error).toContain('fetch failed');
   });
+
+  describe('Cache-Control', () => {
+    it('las respuestas 200 se pueden guardar en el CDN por la misma ventana que el fetch', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(respuestaOk());
+
+      const response = await callRoute('uf', '2020');
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(
+        'public, s-maxage=300, stale-while-revalidate=300',
+      );
+    });
+
+    it.each([
+      ['codigo invalido', 'no-existe', '2020'],
+      ['anio invalido', 'uf', 'abcd'],
+      ['anio fuera de rango', 'uf', '1800'],
+    ])('los 400 por %s llevan no-store', async (_caso, codigo, anio) => {
+      const response = await callRoute(codigo, anio);
+
+      expect(response.status).toBe(400);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it('los 502 por error del Banco Central llevan no-store', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(respuestaError());
+
+      const response = await callRoute('dolar', '2020');
+
+      expect(response.status).toBe(502);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    });
+
+    it('los 502 por error de red llevan no-store', async () => {
+      vi.mocked(fetch).mockRejectedValueOnce(new Error('fetch failed'));
+
+      const response = await callRoute('dolar', '2020');
+
+      expect(response.status).toBe(502);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    });
+  });
 });
