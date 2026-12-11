@@ -32,6 +32,8 @@ Other apps, including a Chrome extension, consume these two endpoints. **Do not 
 
 The types live in `types/indicador.ts`. Changing them changes the contract.
 
+The contract tests (`*.contract.test.ts`, with their fixtures in `app/api/indicadores/_contract/`) pin it down. They mock only the global `fetch`. Modify them only with explicit approval: every other change must pass them as they are.
+
 ## Commands
 
 Run all of these before you consider a change done:
