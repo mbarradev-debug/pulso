@@ -1,0 +1,112 @@
+# AGENTS.md
+
+Instructions for AI coding agents working on Pulso.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## Next.js version
+
+This version of Next.js has breaking changes: APIs, conventions and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code, and heed deprecation notices.
+
+<!-- END:nextjs-agent-rules -->
+
+## Context
+
+Pulso is a dashboard and a public JSON API for 10 Chilean economic indicators. The data comes from the Banco Central de Chile API (SI3 `SieteRestWS`). It is deployed on Vercel at https://pulso-cyan-zeta.vercel.app.
+
+Stack: Next.js 16 (App Router, Turbopack), React 19, TypeScript (strict), Tailwind CSS 4, SWR, Chart.js with react-chartjs-2, Vitest with Testing Library, and Playwright.
+
+## The API contract is frozen
+
+Other apps, including a Chrome extension, consume these two endpoints. **Do not change their routes, methods, parameters, HTTP status codes, or the names, types and meaning of their JSON fields. Ask first, even if the change looks backward compatible.**
+
+| Endpoint                               | Statuses      | Success body                                                                               |
+| -------------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| `GET /api/indicadores`                 | 200, 502      | `IndicadoresSnapshot`: `version`, `autor`, `fecha`, plus one optional `Indicador` per code |
+| `GET /api/indicadores/[codigo]/[anio]` | 200, 400, 502 | `SerieHistorica`: `codigo`, `nombre`, `unidad_medida`, `serie: { fecha, valor }[]`         |
+
+- `Indicador` is `{ codigo, nombre, unidad_medida, fecha, valor }`.
+- Every error body is `{ "error": string }`.
+- `codigo` must be one of `INDICADOR_CODIGOS`.
+- `anio` must be 4 digits, from 1970 to the current year.
+
+The types live in `types/indicador.ts`. Changing them changes the contract.
+
+## Commands
+
+Run all of these before you consider a change done:
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm run test
+npm run test:e2e   # builds and starts the app; first run needs `npx playwright install chromium`
+npm run build
+```
+
+Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run test:watch`.
+
+## Always
+
+- Keep `BCENTRAL_USER` and `BCENTRAL_PASS` on the server: `lib/` and route handlers only.
+- Call the Banco Central only from server code, through `lib/bcentral-client.ts`. Client components fetch `/api/indicadores*` through the hooks in `hooks/`.
+- Keep the per-indicator fallback in `lib/indicadores-snapshot.ts`: if one series fails, the others are still served, and the failed one falls back to its last good value.
+- Keep strict TypeScript. No `any`, and no disabled type or lint checks.
+- Add or update tests next to the code you change (`*.test.ts` / `*.test.tsx`). Unit tests mock `fetch` and must never hit the real Banco Central API.
+- Keep the 300-second `revalidate` literal in both route handlers equal to `REVALIDATE_SECONDS` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
+- Follow the existing conventions:
+  - Domain identifiers and UI text are in Spanish (`indicador`, `anio`, `favoritos`).
+  - Imports use the `@/` alias.
+  - Formatting follows Prettier: single quotes, 100 columns.
+- Write commit messages and pull requests in English.
+
+## Ask first
+
+- Anything that touches the API contract above.
+- Adding, removing or upgrading dependencies.
+- Changing environment variables or `.env.example`.
+- Changing the caching setup (`revalidate`, `dynamic`, the `fetch` options in `lib/bcentral-client.ts`).
+- Changing a Banco Central series code in `lib/bcentral-client.ts`.
+
+## Never
+
+- Use the `NEXT_PUBLIC_` prefix for secrets, or send credentials to the browser, logs or error responses.
+- Call `si3.bcentral.cl` from a client component.
+- Commit `.env*` files with real values (`.env.example` stays empty).
+- Weaken, skip or rewrite existing tests just to make a change pass.
+- Add a `LICENSE` file.
+
+## Banco Central API quirks
+
+`lib/bcentral-client.ts` already handles these. Don't undo them:
+
+- The body is ISO-8859-1. Decode `arrayBuffer()` with `TextDecoder('iso-8859-1')`, because `response.json()` would corrupt accents.
+- Errors come with HTTP 200 and a non-zero `Codigo` in the body.
+- Dates come as `DD-MM-YYYY` and values as strings. Only observations with `statusCode === 'OK'` are kept.
+- Always send explicit `firstdate` and `lastdate`: without them the API returns the whole history.
+- Past the last published date, the API may repeat the last value with status `OK`.
+
+## Map
+
+```
+app/
+  page.tsx                          Home: server-side snapshot passed to SWRConfig fallback
+  layout.tsx                        Fonts, metadata, Vercel Analytics
+  api/indicadores/route.ts          GET snapshot of the 10 indicators
+  api/indicadores/[codigo]/[anio]/  GET one indicator's series for one year
+  dev/ui/                           Component showcase, 404 in production
+  error.tsx, loading.tsx, not-found.tsx, opengraph-image.tsx, robots.ts, sitemap.ts
+components/                         DashboardHome, IndicatorCard, HistoryChart, Converter, ExtensionBanner and UI primitives
+hooks/                              useIndicadores, useIndicadorHistory, useFavoritos, useAvisoExtension
+lib/
+  bcentral-client.ts                Banco Central client and series codes
+  indicadores-snapshot.ts           Snapshot builder with the in-memory per-indicator fallback
+  format.ts                         CLP, percentage and date formatting (es-CL)
+types/indicador.ts                  Indicator codes and API types
+proxy.ts                            Returns 404 for /dev/ui in production
+e2e/                                Playwright tests; mocks.ts mocks /api/indicadores* in the browser
+public/                             Favicons and privacy.html (privacy policy for the Chrome extension)
+docs/                               Internal documentation (Spanish, partly outdated)
+.github/workflows/ci.yml            CI on pull requests: Lint, Type check, Unit tests, E2E tests, Build
+.husky/pre-commit                   Runs lint-staged (ESLint and Prettier)
+```
