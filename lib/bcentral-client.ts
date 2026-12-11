@@ -160,7 +160,18 @@ async function llamarGetSeries(
   // ese charset, lo que corrompe tildes/enie (ej. "dólar" -> mojibake). Hay
   // que decodificar manualmente los bytes crudos como Latin-1.
   const texto = new TextDecoder('iso-8859-1').decode(buffer);
-  const data = JSON.parse(texto) as RespuestaGetSeries;
+  // Si el Banco Central responde HTML (pagina de error, mantencion) o un body
+  // truncado, JSON.parse lanza un SyntaxError crudo: se convierte en
+  // BancoCentralApiError para que quien llama lo trate como un fallo mas.
+  let data: RespuestaGetSeries;
+  try {
+    data = JSON.parse(texto) as RespuestaGetSeries;
+  } catch {
+    throw new BancoCentralApiError(
+      `La respuesta del Banco Central no es JSON valido para la serie ${codigoSerie}`,
+      codigoSerie,
+    );
+  }
 
   // El HTTP status siempre es 200, incluso en error: el Banco Central señaliza
   // fallos solo en el body (Codigo distinto de 0), nunca con un status HTTP

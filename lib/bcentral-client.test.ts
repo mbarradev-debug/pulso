@@ -187,6 +187,17 @@ describe('bcentral-client', () => {
     expect(serie.unidad_medida).toBe('Dolar');
   });
 
+  it('convierte un body que no es JSON (HTML, truncado) en BancoCentralApiError', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      arrayBuffer: async () => bufferLatin1('<html><body>Servicio en mantencion</body></html>'),
+    } as Response);
+
+    const promesa = getSerieHistorica('dolar', '2026-07-01', '2026-07-27');
+
+    await expect(promesa).rejects.toBeInstanceOf(BancoCentralApiError);
+    await expect(promesa).rejects.toMatchObject({ codigoSerie: 'F073.TCO.PRE.Z.D' });
+  });
+
   it('lanza BancoCentralApiError si faltan las credenciales de entorno', async () => {
     vi.unstubAllEnvs();
 
