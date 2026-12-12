@@ -15,7 +15,7 @@ Pulso is for anyone who needs today's UF, dollar or inflation figure without dig
 - Latest value of 10 indicators, loaded on the server and refreshed in the browser.
 - History chart for the selected indicator with 1M, 1A (1 year) and 2A (2 years) ranges.
 - Favorites, saved in the browser's `localStorage`, shown first and filterable.
-- Converter between Chilean pesos (CLP) and any non-percentage indicator.
+- Converter between Chilean pesos (CLP) and the indicators measured in pesos. Percentages are shown without conversion, and copper (in US dollars) is not offered.
 - If one indicator fails to load, the others keep working; the server falls back to the last good value it has in memory.
 - A static privacy policy for the Chrome extension at [`/privacy.html`](https://pulso-cyan-zeta.vercel.app/privacy.html).
 
@@ -185,6 +185,17 @@ A daily Smoke workflow (`.github/workflows/smoke.yml`) sends three read-only GET
 A Husky pre-commit hook runs ESLint and Prettier on the staged files.
 
 The app is deployed on Vercel through its Git integration, and `main` is the production branch. `BCENTRAL_USER` and `BCENTRAL_PASS` are set as environment variables in the Vercel project.
+
+## Documentation
+
+Internal documentation, in English, lives in [`docs/`](docs):
+
+- [Architecture](docs/architecture.md): layers, caching, the home page and its components.
+- [API](docs/api.md): the frozen contract in detail, with examples, errors and caching.
+- [Banco Central](docs/banco-central.md): credentials, series codes and the quirks of its API.
+- [Decisions](docs/decisions.md): what was decided and why.
+
+AGENTS.md has the rules for AI coding agents working on this repository.
 
 ## Data source
 

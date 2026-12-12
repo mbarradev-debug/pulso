@@ -1,117 +1,104 @@
-# Arquitectura del Sistema y Decisiones de Diseño
+# Architecture
 
-Este documento describe la arquitectura técnica de **Pulso**, explicando las decisiones de diseño fundamentales, la evolución desde servicios externos legacy hacia la API oficial del **Banco Central de Chile**, y los patrones de tolerancia a fallos implementados.
+Pulso is a Next.js 16 App Router app with two parts: a dashboard at `/` and a public JSON API under `/api/indicadores`. All data comes from the Banco Central de Chile API (see [banco-central.md](banco-central.md)).
 
----
+## Layers
 
-## 📐 Visión de Arquitectura
-
-**Pulso** adopta una arquitectura modular basada en **Next.js 16 (App Router)** utilizando una separación clara entre:
-
-1. **Capa de Dominio y Tipos (`types/`)**: Define la estructura inmutable de los datos de indicadores (`Indicador`, `IndicadoresSnapshot`, `SerieHistorica`).
-2. **Capa de Integración Externa y Adaptadores (`lib/`)**: Encapsula el acceso HTTP a la API externa del Banco Central (`bcentral-client.ts`), realiza la decodificación binaria de juegos de caracteres legacy (`ISO-8859-1`), y mantiene el caché estático de resiliencia (`indicadores-snapshot.ts`).
-3. **Capa de API Proxy Interna (`app/api/`)**: Expone Route Handlers normalizados (`/api/indicadores` y `/api/indicadores/[codigo]/[anio]`) configurados con generación estática/ISR (`revalidate = 300`).
-4. **Capa de Gestión de Estado y Hooks (`hooks/`)**: Provee hooks reactivos para hidratación en el cliente mediante SWR (`useIndicadores`, `useIndicadorHistory`) y sincronización de preferencias del usuario mediante `useSyncExternalStore` (`useFavoritos`).
-5. **Capa de Interfaz de Usuario (`components/` y `app/`)**: Componentes de React 19 optimizados con TailwindCSS v4 y animación mediante Canvas/Chart.js para visualización de gráficos.
-
-```mermaid
-graph TD
-    subgraph UI ["Capa de Presentación (React 19)"]
-        Page["app/page.tsx (Server Component)"]
-        Dashboard["DashboardHome (Client Component)"]
-        Chart["HistoryChart"]
-        Conv["Converter"]
-        Card["IndicatorCard"]
-    end
-
-    subgraph Hooks ["Capa de Hooks React"]
-        uInd["useIndicadores()"]
-        uHist["useIndicadorHistory()"]
-        uFav["useFavoritos()"]
-    end
-
-    subgraph API ["Capa de Endpoints Next.js (App Router)"]
-        R1["GET /api/indicadores"]
-        R2["GET /api/indicadores/[codigo]/[anio]"]
-    end
-
-    subgraph Domain ["Capa de Dominio & Resiliencia"]
-        Snap["indicadores-snapshot.ts (obtenerSnapshot)"]
-        BCClient["bcentral-client.ts (BancoCentralClient)"]
-        Cache[("cachePorIndicador (In-Memory Map)")]
-    end
-
-    subgraph External ["Servicio Externo"]
-        BCAPI["API Banco Central de Chile (SI3 SieteRestWS)"]
-    end
-
-    Page -->|SSR Hydration| Snap
-    Dashboard --> uInd
-    Dashboard --> uFav
-    Chart --> uHist
-    Conv --> uInd
-    uInd --> R1
-    uHist --> R2
-    R1 --> Snap
-    R2 --> BCClient
-    Snap --> BCClient
-    Snap <--> Cache
-    BCClient -->|HTTP / ISO-8859-1| BCAPI
+```
+Banco Central SI3 (GetSeries)
+  └─ lib/bcentral-client.ts        one series per call, validation, unstable_cache
+      └─ lib/indicadores-snapshot.ts  10 series in parallel, per-indicator fallback
+          ├─ app/api/indicadores/route.ts              GET snapshot
+          └─ app/page.tsx                              server snapshot for the home
+      └─ app/api/indicadores/[codigo]/[anio]/route.ts  GET one year of one series
+hooks/ (SWR, browser)  →  /api/indicadores*  →  components/
 ```
 
----
+- **Server only:** `lib/bcentral-client.ts`, `lib/indicadores-snapshot.ts` and the route handlers. They are the only code that reads `BCENTRAL_USER` and `BCENTRAL_PASS`.
+- **Browser:** the hooks in `hooks/` fetch `/api/indicadores` and `/api/indicadores/{codigo}/{anio}`. No client code calls `si3.bcentral.cl`.
 
-## 🔄 Migración de mindicador.cl a Banco Central (SI3 SieteRestWS)
+## Banco Central client
 
-### 1. El Problema Original
+`lib/bcentral-client.ts` exports plain functions, not a class:
 
-La aplicación dependía originalmente de `mindicador.cl`. Debido a problemas severos de disponibilidad e intermitencias en dicho servicio público, se decidió migrar la fuente de datos a la API oficial del **Banco Central de Chile (SI3 / SieteRestWS)**.
+- `getSerieHistorica(codigo, firstdate, lastdate)`: every `OK` observation in the range, as `{ fecha, valor }` points.
+- `getUltimoValor(codigo)`: the latest observation of the last 120 days, as an `Indicador`.
+- `getTtlSerieHistorica(codigo, lastdate)`: the cache TTL for a query (see below).
+- `fechaISO(date)`: `YYYY-MM-DD` in UTC, the format `firstdate` and `lastdate` need.
+- `BancoCentralApiError`: every failure (missing credentials, timeout after 8 s, network error, invalid JSON, non-zero `Codigo`, no `OK` observation) is thrown as this error, with the series code and, when there is one, the Banco Central `Codigo`.
 
-### 2. Desafíos de Integración Técnicos
+Each indicator maps to a series code, a display name, a unit (`Pesos`, `Porcentaje` or `Dolar`) and a frequency (`diaria` or `mensual`). The table is in [banco-central.md](banco-central.md).
 
-La API del Banco Central de Chile presenta características particulares que requirieron decisiones de diseño específicas:
+## Snapshot and fallback
 
-| Desafío en Banco Central                             | Solución Arquitectónica Implementada                                                                                                                                                                                                                                        |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1 llamada por serie (vs 1 llamada global)**        | Se migró el snapshot de 1 request a **10 requests en paralelo** usando `Promise.all`. Las pruebas demostraron que 10 llamadas concurrentes responden en ~0.23s sin activar rate limits.                                                                                     |
-| **Respuesta en codificación `ISO-8859-1` (Latin-1)** | Fetch API decodifica JSON como `UTF-8` por defecto, corrompiendo caracteres como tildes o la "ñ" en `dólar`. Se implementó lectura de `ArrayBuffer` crudo y decodificación explícita con `new TextDecoder('iso-8859-1')`.                                                   |
-| **Códigos HTTP siempre 200**                         | La API del Banco Central retorna status HTTP `200` aun en situaciones de error (credenciales inválidas, serie inexistente), reportando fallos en el cuerpo JSON (`Codigo !== 0`). Se creó la clase `BancoCentralApiError` para inspeccionar el cuerpo y lanzar excepciones. |
-| **Formatos de fecha no estándar**                    | Las respuestas devuelven fechas en formato `DD-MM-YYYY`. Se creó un parser personalizado (`parseFechaBanco`) para convertir las cadenas a estándares ISO 8601 UTC.                                                                                                          |
-| **Días sin mercado y relleno de datos**              | Indicadores financieros (dólar, euro) marcan días hábiles/fines de semana con `statusCode: "ND"` o los omiten. Se filtra estrictamente por `statusCode === "OK"`.                                                                                                           |
+`obtenerSnapshot()` in `lib/indicadores-snapshot.ts` calls `getUltimoValor` for the 10 indicators in parallel. Each indicator is independent:
 
----
+- On success, the value is stored in an in-memory `Map` as the last good value.
+- On failure, the error is logged (series code and `Codigo`, never the URL) and the last good value is used, if the instance has one.
+- An indicator with no value at all is left out of the snapshot.
+- If no indicator has a value, `obtenerSnapshot()` returns `null`: the API answers 502 and the home renders without initial data.
 
-## 🛡️ Patrón de Resiliencia: Fallback Por Indicador
+The `Map` lives in the server instance's memory. It is lost on a cold start and is not shared between instances.
 
-Dado que la obtención de datos requiere 10 llamadas independientes al Banco Central, un fallo parcial (por ejemplo, timeout en la serie del IPC) no debe romper la visualización de los otros 9 indicadores ni tirar abajo toda la aplicación.
+## Caching
 
-### Estrategia de Caché Individual:
+Three layers, from the Banco Central outward:
 
-```typescript
-const cachePorIndicador = new Map<IndicadorCodigo, Indicador>();
-```
+1. **Series cache (`unstable_cache`).** `getSerieHistorica` caches each `codigo` + date range for its TTL: 1 hour for daily series, 6 hours for monthly ones and 7 days when `lastdate` falls in a closed year. The `fetch` to the Banco Central itself uses `cache: 'no-store'`. `unstable_cache` stores only what the function returns, so errors are never cached: the next call queries again.
+2. **CDN (`Cache-Control`).** Both API routes are dynamic (no `force-static`, no `revalidate`). Their 200 responses send `public, s-maxage=<ttl>, stale-while-revalidate=<ttl>`: 3,600 s for the snapshot, the series TTL for the history. Their 400 and 502 responses send `no-store`.
+3. **Home (ISR).** `app/page.tsx` declares `export const revalidate = 3600`, a literal kept equal to `TTL_SERIE_DIARIA` by hand.
 
-1. **Consulta Individual con Catch In-line**: Cada indicador se consulta de forma independiente dentro de `obtenerConFallback(codigo)`.
-2. **Actualización Selectiva**: Si la llamada a `getUltimoValor(codigo)` tiene éxito, actualiza el valor en `cachePorIndicador` y lo retorna.
-3. **Graceful Degradation**: Si la llamada falla (error de red, timeout de 8s o error del Banco Central), se captura la excepción, se registra el error en consola y se devuelve el último valor válido almacenado en el `Map` en memoria.
-4. **Fallo Total**: Si un indicador nunca pudo ser consultado (arranque en frío) y la API falla, la clave quedará `undefined`. Si **todos** los 10 indicadores fallan y no hay caché, la función `obtenerSnapshot()` retorna `null`, permitiendo al Route Handler devolver un código HTTP `502 Bad Gateway`.
+Because `stale-while-revalidate` equals the TTL and `unstable_cache` also serves stale entries while it refreshes them, a response can be up to about twice the TTL old (about 2 hours for daily data). This is an accepted decision ([decisions.md](decisions.md)).
 
----
+## Home page
 
-## ⚡ Patrón de Hidratación de Estado en SSR con SWR
+- `app/page.tsx` is a Server Component. It calls `obtenerSnapshot()` and passes the result to `SWRConfig` as `fallback`, so the first render and hydration use the same data.
+- `components/DashboardHome.tsx` (client) renders the extension banner, the indicator grid, the featured chart and the converter.
+- `useIndicadores` revalidates the snapshot on focus, with a 60-second deduping interval.
 
-Para prevenir el molesto "flash de esqueleto de carga" (Layout Shift) al recargar la página en el cliente, la aplicación utiliza una estrategia de hidratación isomórfica:
+### Indicator cards
 
-1. **Server Component (`app/page.tsx`)**: Ejecuta `obtenerSnapshot()` durante el renderizado en el servidor.
-2. **Inyección en SWR (`<SWRConfig fallback={...}>`)**: Encapsula el Client Component `<DashboardHome />` inyectando el snapshot inicial bajo la clave `/api/indicadores`.
-3. **Hydration en Cliente**: Cuando React se hidrata en el navegador, `useIndicadores()` lee inmediatamente del caché de SWR inyectado en el render inicial sin disparar un loader, e inicia la revalidación en segundo plano (`isValidating`).
+`IndicatorCard` formats the value by unit with `formatValorPorUnidad` (`lib/format.ts`):
 
----
+- `Pesos`: CLP without decimals (`$41.518`).
+- `Porcentaje`: two decimals with a sign (`-0,20%`).
+- `Dolar` (copper): US dollars with two decimals (`US$5,58`).
 
-## 🔐 Middleware Dev Proxy Security Guard
+### History chart
 
-En el directorio `/app/dev/ui`, existe una página de demostración de componentes UI (Storybook liviano). Para evitar que esta ruta sea expuesta en entornos de producción:
+- `HistoryChart` is loaded with `next/dynamic` and `ssr: false`, so Chart.js is not part of the initial JavaScript. `HistoryChartPlaceholder` reserves the same height while it loads.
+- `useIndicadorHistory` requests the anchor year and the two previous years (three calls to the history endpoint) and merges them. The anchor is the indicator's latest `fecha`; its year is taken in UTC.
+- Ranges are 1M, 1A and 2A. A range with fewer than 3 points is hidden, except 1A.
+- Data dates are calendar days sent as midnight UTC. The axis and the tooltip format them in UTC (`formatFechaDato`, `formatFechaDatoCorta`). Instants, such as the snapshot's "Actualizado", are formatted in `America/Santiago` (`formatFecha`).
 
-1. El archivo `proxy.ts` exporta una función middleware matcher `/dev/ui`.
-2. Si `process.env.NODE_ENV === 'production'`, el proxy intercepta la petición y retorna una respuesta `NextResponse` con status `404 Not Found`.
-3. Adicionalmente, el Server Component en `app/dev/ui/page.tsx` invoca `notFound()` como mecanismo de defensa en profundidad.
+### Converter
+
+`Converter` converts between CLP and indicators whose unit is `Pesos`. Percentage indicators are shown without conversion. Indicators in other units, today only copper, are not offered.
+
+### Favorites
+
+`useFavoritos` stores favorite codes in `localStorage` under `pulso.favoritos` (a JSON array). Favorites are shown first and can be filtered. Changes in another tab are picked up through the `storage` event.
+
+### Extension banner
+
+`ExtensionBanner` invites users to install the Chrome extension. Closing it stores `'1'` under `pulso.aviso-extension-cerrado` (`useAvisoExtension`).
+
+- The server cannot read `localStorage`, so the banner is always in the HTML. Users who did not close it see it without any layout shift.
+- An inline script, `SCRIPT_AVISO_EXTENSION` in `lib/aviso-extension.ts`, runs at the start of `<body>` before the first paint. If the banner was closed, it sets `data-aviso-extension-cerrado` on `<html>`, and a CSS rule in `app/globals.css` hides the banner. React removes it on hydration.
+- If a Content-Security-Policy is ever added, this script needs a nonce or a hash.
+
+Both preferences use the shared store in `lib/local-storage-store.ts` (`crearStoreLocal`), built for `useSyncExternalStore`.
+
+## Other routes and files
+
+- `public/privacy.html`: static privacy policy for the Chrome extension, linked from its store listing. Served at `/privacy.html`.
+- `app/dev/ui`: component showcase. `proxy.ts` returns 404 for it in production.
+- `next.config.ts`: security headers on every route (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`) and no `X-Powered-By`.
+- `app/error.tsx`, `loading.tsx`, `not-found.tsx`, `opengraph-image.tsx`, `robots.ts`, `sitemap.ts`: standard App Router files.
+
+## Tests
+
+- Unit and component tests (Vitest, jsdom) mock `fetch` and never call the Banco Central. They run with `TZ=America/Santiago`, set in `vitest.config.ts`, so date bugs that only show in Chile also fail in CI.
+- Contract tests (`*.contract.test.ts`) pin the API contract.
+- End-to-end tests (Playwright) build and start the app and mock `/api/indicadores*` in the browser.
+- A daily Smoke workflow sends read-only requests to production.

@@ -1,152 +1,148 @@
-# Especificación de la API Interna (Route Handlers)
+# API
 
-Este documento contiene la especificación de API para los endpoints expuestos por los Route Handlers de **Pulso** bajo la ruta `/api/`.
+Pulso exposes two public, read-only JSON endpoints. Other apps depend on them, including the Pulso UF y Dólar Chrome extension, so **the contract is frozen**:
 
----
+- Routes, methods, parameters and status codes do not change.
+- JSON field names, types and meaning do not change.
 
-## 📡 Endpoint 1: Obtenedor de Snapshot Global
+The README has a short summary of the API. This document is the reference. The types live in `types/indicador.ts`, and the contract tests (`app/api/indicadores/**/*.contract.test.ts`) pin them.
 
-### `GET /api/indicadores`
+Base URL: `https://pulso-cyan-zeta.vercel.app`
 
-#### Propósito:
+## `GET /api/indicadores`
 
-Devuelve una fotografía (snapshot) con los valores más recientes de los 10 indicadores económicos soportados.
+The latest value of every indicator.
 
-#### Firma del Handler:
+### 200
 
-```typescript
-export async function GET(): Promise<NextResponse>;
-```
-
-#### Modificadores de Caché Next.js:
-
-- `export const dynamic = 'force-static'`: Fuerza al compilador de Next.js a tratar la respuesta de este handler como estática dentro del Data Cache.
-- `export const revalidate = 300`: Indica un periodo de revalidación en segundo plano (ISR) de 300 segundos (5 minutos).
-
-#### Diagrama de Secuencia Interno:
-
-```mermaid
-sequenceDiagram
-    participant Client as Cliente HTTP / Browser
-    participant Route as Route Handler (GET /api/indicadores)
-    participant Engine as obtenerSnapshot()
-    participant BC as Banco Central API
-
-    Client->>Route: GET /api/indicadores
-    Route->>Engine: obtenerSnapshot()
-    par 10 Consultas Concurrentes
-        Engine->>BC: getUltimoValor('uf')
-        Engine->>BC: getUltimoValor('dolar')
-        Engine->>BC: getUltimoValor(...)
-    end
-    BC-->>Engine: Respuestas JSON
-    Engine-->>Route: Objeto IndicadoresSnapshot | null
-    alt Snapshot Existente
-        Route-->>Client: HTTP 200 OK (JSON Snapshot)
-    else Fallo Total (Snapshot null)
-        Route-->>Client: HTTP 502 Bad Gateway (Error JSON)
-    end
-```
-
-#### Respuestas HTTP:
-
-##### HTTP 200 OK:
+Body: `IndicadoresSnapshot`.
 
 ```json
 {
   "version": "2.0",
   "autor": "Banco Central de Chile",
-  "fecha": "2026-07-27T17:19:29.000Z",
+  "fecha": "2026-12-12T16:23:17.479Z",
   "uf": {
     "codigo": "uf",
     "nombre": "Unidad de fomento (UF)",
     "unidad_medida": "Pesos",
-    "fecha": "2026-07-27T04:00:00.000Z",
-    "valor": 39412.87
+    "fecha": "2026-12-12T00:00:00.000Z",
+    "valor": 41525.97
   },
-  "dolar": {
-    "codigo": "dolar",
-    "nombre": "Dólar observado",
-    "unidad_medida": "Pesos",
-    "fecha": "2026-07-25T04:00:00.000Z",
-    "valor": 963.12
+  "libra_cobre": {
+    "codigo": "libra_cobre",
+    "nombre": "Libra de cobre",
+    "unidad_medida": "Dolar",
+    "fecha": "2026-12-11T00:00:00.000Z",
+    "valor": 5.5832
+  },
+  "ipc": {
+    "codigo": "ipc",
+    "nombre": "Indice de Precios al Consumidor (IPC)",
+    "unidad_medida": "Porcentaje",
+    "fecha": "2026-11-01T00:00:00.000Z",
+    "valor": 0.6
   }
 }
 ```
 
-##### HTTP 502 Bad Gateway:
+The example is shortened to three indicators.
+
+| Field                     | Type                       | Meaning                                                                  |
+| ------------------------- | -------------------------- | ------------------------------------------------------------------------ |
+| `version`                 | string                     | Always `"2.0"`.                                                          |
+| `autor`                   | string                     | Always `"Banco Central de Chile"`.                                       |
+| `fecha`                   | string (ISO 8601, instant) | When the snapshot was built. With caching, this can be up to ~2 h ago.   |
+| `<codigo>`                | `Indicador`, optional      | One key per indicator code. Missing if it could not be loaded at all.    |
+| `Indicador.codigo`        | string                     | The indicator code, equal to the key.                                    |
+| `Indicador.nombre`        | string                     | Display name. Some names have no accents (`Dolar observado`), by design. |
+| `Indicador.unidad_medida` | string                     | `Pesos`, `Porcentaje` or `Dolar`.                                        |
+| `Indicador.fecha`         | string (ISO 8601)          | Date of the observation: a calendar day sent as midnight UTC.            |
+| `Indicador.valor`         | number                     | The value, in `unidad_medida`.                                           |
+
+- An indicator whose latest request failed is served with the last good value the server instance has in memory. Its `fecha` is the date of that observation.
+- An indicator with no good value at all is left out. Clients must treat every indicator key as optional.
+
+### 502
+
+No indicator is available.
 
 ```json
-{
-  "error": "No se pudo obtener ningun indicador desde el Banco Central"
-}
+{ "error": "No se pudo obtener ningun indicador desde el Banco Central" }
 ```
 
----
+## `GET /api/indicadores/{codigo}/{anio}`
 
-## 📡 Endpoint 2: Obtenedor de Serie Histórica por Año
+Every observation of one indicator in one calendar year.
 
-### `GET /api/indicadores/[codigo]/[anio]`
+| Parameter | Rule                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `codigo`  | One of `uf`, `ivp`, `dolar`, `euro`, `ipc`, `utm`, `imacec`, `tpm`, `libra_cobre`, `tasa_desempleo`. |
+| `anio`    | Four digits, from 1970 to the current year.                                                          |
 
-#### Propósito:
+### 200
 
-Devuelve el desglose de observaciones de la serie histórica de un indicador específico durante un año calendario determinado.
-
-#### Parámetros de URL:
-
-- `codigo`: `string` — Identificador del indicador (ej: `'uf'`, `'dolar'`, `'ipc'`).
-- `anio`: `string` — Año numérico de 4 dígitos (ej: `'2026'`).
-
-#### Validaciones y Códigos de Error:
-
-1. **Código Inexistente**:
-   Si `codigo` no está en la lista inmutable `INDICADOR_CODIGOS`:
-   - Status: `HTTP 400 Bad Request`
-   - Body:
-
-   ```json
-   {
-     "error": "codigo invalido: bitcoin. Valores soportados: uf, ivp, dolar, euro, ipc, utm, imacec, tpm, libra_cobre, tasa_desempleo"
-   }
-   ```
-
-2. **Año Formato/Rango Inválido**:
-   Si `anio` no son 4 dígitos o es menor a 1970 o mayor al año actual:
-   - Status: `HTTP 400 Bad Request`
-   - Body:
-
-   ```json
-   {
-     "error": "anio invalido: 1850. Debe ser un numero de 4 digitos entre 1970 y 2026"
-   }
-   ```
-
-3. **Fallo en API Externa**:
-   Si el Banco Central de Chile rechaza la consulta o vence el timeout:
-   - Status: `HTTP 502 Bad Gateway`
-   - Body:
-   ```json
-   {
-     "error": "Banco Central fallo para dolar: Tiempo de espera agotado al consultar la serie F073.TCO.PRE.Z.D"
-   }
-   ```
-
-#### Respuesta de Éxito (HTTP 200 OK):
+Body: `SerieHistorica`.
 
 ```json
 {
-  "codigo": "uf",
-  "nombre": "Unidad de fomento (UF)",
-  "unidad_medida": "Pesos",
+  "codigo": "ipc",
+  "nombre": "Indice de Precios al Consumidor (IPC)",
+  "unidad_medida": "Porcentaje",
   "serie": [
-    {
-      "fecha": "2026-01-01T00:00:00.000Z",
-      "valor": 39350.1
-    },
-    {
-      "fecha": "2026-01-02T00:00:00.000Z",
-      "valor": 39352.45
-    }
+    { "fecha": "2025-01-01T00:00:00.000Z", "valor": 1.1 },
+    { "fecha": "2025-02-01T00:00:00.000Z", "valor": 0.4 }
   ]
 }
 ```
+
+- `serie` is `{ fecha, valor }[]`, in the order the Banco Central returns it, which is by ascending date.
+- `fecha` is a calendar day sent as midnight UTC. Format it in UTC, or it shows the previous day in Chile.
+- Only observations the Banco Central marks `OK` are included; days without data are left out.
+- For the current year, the series ends today. The Banco Central may repeat the last published value for later days with status `OK`.
+- The series can be empty (`"serie": []`).
+
+### 400
+
+Invalid `codigo` or `anio`. The message says which, for example:
+
+```json
+{
+  "error": "codigo invalido: bitcoin. Valores soportados: uf, ivp, dolar, euro, ipc, utm, imacec, tpm, libra_cobre, tasa_desempleo"
+}
+```
+
+```json
+{ "error": "anio invalido: 1800. Debe ser un numero de 4 digitos entre 1970 y 2026" }
+```
+
+### 502
+
+The Banco Central request failed (timeout, network error, an error `Codigo`, an invalid body or missing server credentials). The message is generic; details go only to the server log.
+
+```json
+{ "error": "No se pudo obtener el indicador desde el Banco Central" }
+```
+
+## Errors
+
+- Every error body is `{ "error": string }` with `Content-Type: application/json`.
+- The text of `error` is for humans and may change. Clients should rely on the status code. The Chrome extension only checks the status.
+
+## Caching
+
+| Response       | `Cache-Control`                                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Snapshot, 200  | `public, s-maxage=3600, stale-while-revalidate=3600`                                                                                                       |
+| History, 200   | `public, s-maxage=<ttl>, stale-while-revalidate=<ttl>`: 3,600 (daily series, current year), 21,600 (monthly series, current year) or 604,800 (closed year) |
+| Any 400 or 502 | `no-store`                                                                                                                                                 |
+
+Vercel's CDN consumes `s-maxage` and `stale-while-revalidate`, so a client sees `Cache-Control: public` and an `x-vercel-cache` header (`HIT`, `MISS` or `STALE`).
+
+Data can be up to about twice the TTL old: about 2 hours for daily series and the snapshot. See [architecture.md](architecture.md#caching).
+
+## Other details
+
+- No authentication and no rate limit of Pulso's own.
+- No CORS headers: the contract does not include them, so web pages on other origins cannot read the responses from the browser.
+- Every response carries the security headers from `next.config.ts`.
