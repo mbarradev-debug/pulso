@@ -178,6 +178,8 @@ Unit tests mock `fetch`, so they never call the Banco Central. The end-to-end te
 
 Every pull request to `main` runs GitHub Actions with five jobs: Lint, Type check, Unit tests, E2E tests and Build.
 
+A daily Smoke workflow (`.github/workflows/smoke.yml`) sends three read-only GET requests to production and checks the status, `Content-Type` and JSON shape of both endpoints. You can run it from the Actions tab (Smoke → Run workflow) or locally with `node scripts/smoke.mjs` (set `BASE_URL` to point it elsewhere).
+
 A Husky pre-commit hook runs ESLint and Prettier on the staged files.
 
 The app is deployed on Vercel through its Git integration, and `main` is the production branch. `BCENTRAL_USER` and `BCENTRAL_PASS` are set as environment variables in the Vercel project.
