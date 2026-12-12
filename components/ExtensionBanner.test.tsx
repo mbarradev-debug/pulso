@@ -22,6 +22,12 @@ describe('ExtensionBanner', () => {
     expect(enlace).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('lleva el atributo que el CSS usa para ocultarlo antes de hidratar si ya estaba cerrado', () => {
+    const { container } = render(<ExtensionBanner />);
+
+    expect(container.firstElementChild).toHaveAttribute('data-aviso-extension');
+  });
+
   it('se cierra al hacer click y persiste la eleccion en localStorage', async () => {
     const user = userEvent.setup();
     render(<ExtensionBanner />);

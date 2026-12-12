@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-
-const STORAGE_KEY = 'pulso.aviso-extension-cerrado';
+import { AVISO_EXTENSION_STORAGE_KEY as STORAGE_KEY } from '@/lib/aviso-extension';
 
 let cache = false;
 let cacheInitialized = false;
@@ -32,6 +31,9 @@ function getSnapshot(): boolean {
   return cache;
 }
 
+// El servidor no puede leer localStorage y envia el aviso en el HTML. Para
+// quien ya lo cerro, el script SCRIPT_AVISO_EXTENSION (lib/aviso-extension.ts)
+// lo oculta por CSS antes del primer pintado, y al hidratar React lo quita.
 function getServerSnapshot(): boolean {
   return false;
 }
