@@ -265,7 +265,9 @@ export async function getSerieHistorica(
   return cacheada(codigo, firstdate, lastdate);
 }
 
-function fechaISO(date: Date): string {
+// Fecha en formato YYYY-MM-DD (UTC), como la piden firstdate y lastdate de
+// GetSeries. La usan este cliente y la ruta del historico.
+export function fechaISO(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 

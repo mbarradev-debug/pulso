@@ -4,6 +4,7 @@ import {
   TTL_ANIO_CERRADO,
   TTL_SERIE_DIARIA,
   TTL_SERIE_MENSUAL,
+  fechaISO,
   getSerieHistorica,
   getUltimoValor,
 } from '@/lib/bcentral-client';
@@ -518,5 +519,10 @@ describe('bcentral-client', () => {
       expect(TTL_SERIE_MENSUAL).toBe(21600);
       expect(TTL_ANIO_CERRADO).toBe(604800);
     });
+  });
+
+  it('fechaISO da YYYY-MM-DD en UTC, aunque en Chile aun sea el dia anterior', () => {
+    // 02:00 UTC del 1 de enero son las 23:00 del 31 de diciembre en Chile.
+    expect(fechaISO(new Date('2026-01-01T02:00:00.000Z'))).toBe('2026-01-01');
   });
 });

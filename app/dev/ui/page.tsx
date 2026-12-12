@@ -4,7 +4,6 @@ import { Converter } from '@/components/Converter';
 import { HistoryChart } from '@/components/HistoryChart';
 import { IndicatorCard } from '@/components/IndicatorCard';
 import { Skeleton } from '@/components/Skeleton';
-import { VariationBadge } from '@/components/VariationBadge';
 import type { Indicador } from '@/types/indicador';
 
 export const dynamic = 'force-dynamic';
@@ -58,15 +57,6 @@ export default function UiShowcasePage() {
         <Button variant="secondary" disabled>
           Secondary disabled
         </Button>
-      </Section>
-
-      <Section title="VariationBadge">
-        <VariationBadge value={0.35} />
-        <VariationBadge value={-2.4} />
-        <VariationBadge value={0} />
-        <VariationBadge value={0.02} size="lg" />
-        <VariationBadge value={-1.8} size="lg" />
-        <VariationBadge value={0} size="lg" />
       </Section>
 
       <Section title="Skeleton">
