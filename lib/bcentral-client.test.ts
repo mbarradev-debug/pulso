@@ -26,6 +26,7 @@ describe('bcentral-client', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -185,6 +186,146 @@ describe('bcentral-client', () => {
     const serie = await getSerieHistorica('libra_cobre', '2026-07-27', '2026-07-27');
 
     expect(serie.unidad_medida).toBe('Dolar');
+  });
+
+  describe('fallos de transporte', () => {
+    it('corta la peticion a los 8 s y lanza BancoCentralApiError "Tiempo de espera agotado"', async () => {
+      vi.useFakeTimers();
+      // fetch que nunca responde por si solo: solo termina cuando se aborta la
+      // senal. En Node, fetch rechaza con un DOMException "AbortError" que es
+      // instanceof Error; el DOMException de jsdom (entorno de estos tests) no
+      // lo es, asi que se simula con un Error con el mismo name.
+      vi.mocked(fetch).mockImplementation(
+        (_url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(
+                Object.assign(new Error('This operation was aborted'), { name: 'AbortError' }),
+              ),
+            );
+          }),
+      );
+
+      let resultado: unknown = 'pendiente';
+      void getSerieHistorica('dolar', '2026-07-01', '2026-07-27').catch((error: unknown) => {
+        resultado = error;
+      });
+
+      await vi.advanceTimersByTimeAsync(7999);
+      expect(resultado).toBe('pendiente');
+
+      // Sin esperar la promesa: si el timeout no se dispara, el test falla al
+      // instante en vez de quedarse colgado.
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(resultado).toBeInstanceOf(BancoCentralApiError);
+      expect((resultado as BancoCentralApiError).message).toMatch(/Tiempo de espera agotado/);
+      expect((resultado as BancoCentralApiError).codigoSerie).toBe('F073.TCO.PRE.Z.D');
+    });
+
+    it('convierte un rechazo de fetch (error de red) en BancoCentralApiError', async () => {
+      vi.mocked(fetch).mockRejectedValueOnce(new TypeError('fetch failed'));
+
+      const promesa = getSerieHistorica('dolar', '2026-07-01', '2026-07-27');
+
+      await expect(promesa).rejects.toBeInstanceOf(BancoCentralApiError);
+      await expect(promesa).rejects.toThrow(/Error de red/);
+    });
+  });
+
+  it('devuelve una serie vacia cuando Series.Obs es null', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      mockRespuesta({
+        Codigo: 0,
+        Descripcion: 'Success',
+        Series: {
+          descripEsp: 'IPC',
+          descripIng: 'CPI',
+          seriesId: 'F074.IPC.VAR.Z.Z.C.M',
+          Obs: null,
+        },
+        SeriesInfos: [],
+      }),
+    );
+
+    const serie = await getSerieHistorica('ipc', '2026-01-01', '2026-01-31');
+
+    expect(serie.serie).toEqual([]);
+  });
+
+  describe('getUltimoValor', () => {
+    it('lanza BancoCentralApiError cuando no hay ninguna observacion "OK" en la ventana', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        mockRespuesta({
+          Codigo: 0,
+          Descripcion: 'Success',
+          Series: {
+            descripEsp: 'Dolar observado',
+            descripIng: 'Observed dollar',
+            seriesId: 'F073.TCO.PRE.Z.D',
+            Obs: [
+              { indexDateString: '25-07-2026', value: 'NaN', statusCode: 'ND' },
+              { indexDateString: '26-07-2026', value: 'NaN', statusCode: 'ND' },
+            ],
+          },
+          SeriesInfos: [],
+        }),
+      );
+
+      const promesa = getUltimoValor('dolar');
+
+      await expect(promesa).rejects.toBeInstanceOf(BancoCentralApiError);
+      await expect(promesa).rejects.toThrow(/Sin observaciones "OK"/);
+    });
+
+    it('toma la observacion mas reciente por fecha aunque lleguen desordenadas', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        mockRespuesta({
+          Codigo: 0,
+          Descripcion: 'Success',
+          Series: {
+            descripEsp: 'Dolar observado',
+            descripIng: 'Observed dollar',
+            seriesId: 'F073.TCO.PRE.Z.D',
+            Obs: [
+              { indexDateString: '24-07-2026', value: '946.24', statusCode: 'OK' },
+              { indexDateString: '28-07-2026', value: '951.10', statusCode: 'OK' },
+              { indexDateString: '27-07-2026', value: '946.14', statusCode: 'OK' },
+            ],
+          },
+          SeriesInfos: [],
+        }),
+      );
+
+      const indicador = await getUltimoValor('dolar');
+
+      expect(indicador.fecha).toBe('2026-07-28T00:00:00.000Z');
+      expect(indicador.valor).toBe(951.1);
+    });
+
+    it('por defecto pide los ultimos 120 dias, con lastdate = hoy', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-11T15:00:00.000Z'));
+      vi.mocked(fetch).mockResolvedValueOnce(
+        mockRespuesta({
+          Codigo: 0,
+          Descripcion: 'Success',
+          Series: {
+            descripEsp: 'Dolar observado',
+            descripIng: 'Observed dollar',
+            seriesId: 'F073.TCO.PRE.Z.D',
+            Obs: [{ indexDateString: '11-12-2026', value: '950', statusCode: 'OK' }],
+          },
+          SeriesInfos: [],
+        }),
+      );
+
+      await getUltimoValor('dolar');
+
+      const url = vi.mocked(fetch).mock.calls[0][0] as URL;
+      expect(url.searchParams.get('firstdate')).toBe('2026-08-13');
+      expect(url.searchParams.get('lastdate')).toBe('2026-12-11');
+    });
   });
 
   it('convierte un body que no es JSON (HTML, truncado) en BancoCentralApiError', async () => {
