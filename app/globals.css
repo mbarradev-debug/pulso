@@ -80,3 +80,9 @@ body {
 .animate-fade-in {
   animation: fade-in 200ms ease-out;
 }
+
+/* Aviso de la extension ya cerrado: lo oculta desde el primer pintado, antes
+   de hidratar. El atributo lo pone SCRIPT_AVISO_EXTENSION (lib/aviso-extension.ts). */
+[data-aviso-extension-cerrado] [data-aviso-extension] {
+  display: none;
+}

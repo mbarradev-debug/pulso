@@ -58,6 +58,7 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
 - Keep the caching policy (decision D4). Each Banco Central series is cached with `unstable_cache` in `getSerieHistorica` (`lib/bcentral-client.ts`): 1 hour for daily series (`frecuencia: 'diaria'`, codes ending in `.D`), 6 hours for monthly ones (`'mensual'`, `.M`) and 7 days when `lastdate` is in a closed year. The `fetch` itself uses `cache: 'no-store'`, because the Banco Central sends errors with HTTP 200 and the `fetch` Data Cache would keep them for the whole TTL; `unstable_cache` only stores results that passed validation, so an error is never cached. `use cache` was not chosen because it requires enabling `cacheComponents` for the whole app.
 - Keep both API routes dynamic, without `force-static` or `revalidate`. Their 200 responses send `Cache-Control: public, s-maxage=<ttl>, stale-while-revalidate=<ttl>` (1 hour for the snapshot; the series TTL for the history) and their 400 and 502 responses send `no-store`.
 - Keep `export const revalidate = 3600` in `app/page.tsx` equal to `TTL_SERIE_DIARIA` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
+- Keep the inline script `SCRIPT_AVISO_EXTENSION` (`lib/aviso-extension.ts`, rendered at the start of `<body>` in `app/layout.tsx`): it hides the closed extension banner before the first paint. If a Content-Security-Policy is ever added, this script needs a nonce or a hash, or it will be blocked and the closed banner will flash again.
 - Before opening a pull request that touches `app/api/**`, `types/indicador.ts`, `lib/bcentral-client.ts`, `lib/indicadores-snapshot.ts` or a `*.contract.test.ts`, run the `contract-guardian` subagent on the diff (`git diff main...HEAD`) and resolve or report any risk it finds. Claude Code users can run `/verify` for the five commands above.
 - Follow the existing conventions:
   - Domain identifiers and UI text are in Spanish (`indicador`, `anio`, `favoritos`).
@@ -104,6 +105,7 @@ app/
 components/                         DashboardHome, IndicatorCard, HistoryChart, Converter, ExtensionBanner and UI primitives
 hooks/                              useIndicadores, useIndicadorHistory, useFavoritos, useAvisoExtension
 lib/
+  aviso-extension.ts                Extension banner storage key and its pre-paint inline script
   bcentral-client.ts                Banco Central client and series codes
   indicadores-snapshot.ts           Snapshot builder with the in-memory per-indicator fallback
   format.ts                         CLP, percentage and date formatting (es-CL)

@@ -11,7 +11,12 @@ export function ExtensionBanner() {
   if (cerrado) return null;
 
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded border border-accent/30 bg-accent-soft px-4 py-3 sm:flex-nowrap">
+    // data-aviso-extension: el CSS lo oculta antes de hidratar si el aviso
+    // ya estaba cerrado (ver lib/aviso-extension.ts).
+    <div
+      data-aviso-extension
+      className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded border border-accent/30 bg-accent-soft px-4 py-3 sm:flex-nowrap"
+    >
       <p className="text-sm text-foreground">
         ¿Prefieres ver el dólar y la UF sin abrir el navegador? Instala la extensión{' '}
         <a
