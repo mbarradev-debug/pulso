@@ -66,6 +66,7 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
   - Imports use the `@/` alias.
   - Formatting follows Prettier: single quotes, 100 columns.
 - Write commit messages and pull requests in English.
+- Follow the workflow in [CONTRIBUTING.md](CONTRIBUTING.md): one Linear issue, one branch, one pull request, the five checks green, squash merge.
 
 ## Ask first
 
@@ -113,6 +114,7 @@ lib/
   local-storage-store.ts            Shared localStorage store for useSyncExternalStore (favorites, banner)
 types/indicador.ts                  Indicator codes and API types
 proxy.ts                            Returns 404 for /dev/ui in production
+CONTRIBUTING.md                     How to contribute: Linear issue, branch, pull request, checks, squash merge
 .nvmrc                              Node.js 24, used by CI and matching engines.node (24.x) and Vercel
 next.config.ts                      Security headers for every route; no x-powered-by
 e2e/                                Playwright tests; mocks.ts mocks /api/indicadores* in the browser
