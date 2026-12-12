@@ -57,6 +57,7 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
 - Add or update tests next to the code you change (`*.test.ts` / `*.test.tsx`). Unit tests mock `fetch` and must never hit the real Banco Central API.
 - Keep the 300-second `revalidate` literal in `app/api/indicadores/route.ts` equal to `REVALIDATE_SECONDS` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
 - Keep the history route (`app/api/indicadores/[codigo]/[anio]/route.ts`) dynamic, without `force-static` or `revalidate`. Its Banco Central calls are cached by the `fetch` Data Cache; its 200 responses send `Cache-Control: public, s-maxage=300, stale-while-revalidate=300`, and its 400 and 502 responses send `no-store`.
+- Before opening a pull request that touches `app/api/**`, `types/indicador.ts`, `lib/bcentral-client.ts`, `lib/indicadores-snapshot.ts` or a `*.contract.test.ts`, run the `contract-guardian` subagent on the diff (`git diff main...HEAD`) and resolve or report any risk it finds. Claude Code users can run `/verify` for the five commands above.
 - Follow the existing conventions:
   - Domain identifiers and UI text are in Spanish (`indicador`, `anio`, `favoritos`).
   - Imports use the `@/` alias.
@@ -116,4 +117,5 @@ docs/                               Internal documentation (Spanish, partly outd
 .github/dependabot.yml              Weekly npm and GitHub Actions updates; minor and patch grouped, next with eslint-config-next
 .github/pull_request_template.md    PR template: summary, Linear issue, checks, API contract impact
 .husky/pre-commit                   Runs lint-staged (ESLint and Prettier)
+.claude/                            Claude Code: shared permissions (settings.json), /verify command, contract-guardian subagent
 ```
