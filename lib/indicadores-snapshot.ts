@@ -10,8 +10,8 @@ import {
 // valor exitoso de forma independiente. Compartido entre el Route Handler
 // (app/api/indicadores/route.ts) y el Server Component de la home
 // (app/page.tsx) para que ambos usen el mismo cache de resiliencia en vez de
-// mantener dos copias separadas (ver docs/migracion-banco-central.md,
-// decision de resiliencia).
+// mantener dos copias separadas (ver "Snapshot and fallback" en
+// docs/architecture.md).
 const cachePorIndicador = new Map<IndicadorCodigo, Indicador>();
 
 async function obtenerConFallback(codigo: IndicadorCodigo): Promise<Indicador | undefined> {

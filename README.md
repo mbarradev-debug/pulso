@@ -8,7 +8,7 @@ A dashboard and JSON API for Chile's main economic indicators, with data from th
 
 Pulso is for anyone who needs today's UF, dollar or inflation figure without digging through official statistics portals. It is also a small API that other apps can consume, including the [Pulso UF y Dólar](https://chromewebstore.google.com/detail/pulso-uf-y-d%C3%B3lar/opakpmmcepebnccjjkhkgioopeadgihp) Chrome extension.
 
-![Pulso dashboard](docs/dashboard-screenshot.jpg)
+![Pulso dashboard](docs/images/dashboard-screenshot.jpg)
 
 ## Features
 

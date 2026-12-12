@@ -94,6 +94,8 @@ Este proyecto utiliza **Husky** y **lint-staged** para verificar automáticament
 
 Para comprender a fondo la arquitectura, el modelo de datos, la resiliencia ante fallos del Banco Central y los patrones utilizados, consulta el índice de documentación en:
 
-- [`docs/INDEX.md`](docs/INDEX.md)
 - [`docs/architecture.md`](docs/architecture.md)
+- [`docs/api.md`](docs/api.md)
+- [`docs/banco-central.md`](docs/banco-central.md)
+- [`docs/decisions.md`](docs/decisions.md)
 - [`AGENTS.md`](AGENTS.md)
