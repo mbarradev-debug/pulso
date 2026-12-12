@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   BancoCentralApiError,
+  fechaISO,
   getSerieHistorica,
   getTtlSerieHistorica,
 } from '@/lib/bcentral-client';
@@ -33,10 +34,6 @@ const MIN_ANIO = 1970;
 
 function isIndicadorCodigo(value: string): value is IndicadorCodigo {
   return (INDICADOR_CODIGOS as readonly string[]).includes(value);
-}
-
-function fechaISO(date: Date): string {
-  return date.toISOString().slice(0, 10);
 }
 
 // Banco Central pide rangos de fechas explicitos (firstdate/lastdate), no

@@ -1,6 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import tsconfigPaths from 'vite-tsconfig-paths';
 
 // Los tests corren en la zona horaria de los usuarios de Pulso, no en la de la
 // maquina: asi un error de fechas que solo aparece en Chile (por ejemplo, un
@@ -10,7 +9,9 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 process.env.TZ = 'America/Santiago';
 
 export default defineConfig({
-  plugins: [tsconfigPaths(), react()],
+  plugins: [react()],
+  // Resuelve el alias @/ de tsconfig.json con la opcion nativa de Vite.
+  resolve: { tsconfigPaths: true },
   test: {
     environment: 'jsdom',
     environmentOptions: {
