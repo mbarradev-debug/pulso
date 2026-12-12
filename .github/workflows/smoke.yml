@@ -1,0 +1,24 @@
+name: Smoke
+
+# Daily read-only check of the public API contract against production. It runs
+# on production, not on pull request code, so it is not a required check.
+on:
+  schedule:
+    # 13:00 UTC: 10:00 in Santiago in summer (UTC-3), 09:00 in winter (UTC-4).
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/smoke.mjs
