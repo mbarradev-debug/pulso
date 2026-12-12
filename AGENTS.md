@@ -107,6 +107,7 @@ lib/
   format.ts                         CLP, percentage and date formatting (es-CL)
 types/indicador.ts                  Indicator codes and API types
 proxy.ts                            Returns 404 for /dev/ui in production
+next.config.ts                      Security headers for every route; no x-powered-by
 e2e/                                Playwright tests; mocks.ts mocks /api/indicadores* in the browser
 public/                             Favicons and privacy.html (privacy policy for the Chrome extension)
 docs/                               Internal documentation (Spanish, partly outdated)
