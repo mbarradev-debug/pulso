@@ -47,3 +47,14 @@ test('el conversor calcula el resultado esperado al ingresar un monto', async ({
   await expect(page.getByText('Equivalente en UF')).toBeVisible();
   await expect(page.getByText('1,25')).toBeVisible();
 });
+
+test('la libra de cobre se muestra en dolares y no se ofrece en el conversor', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page.getByText('US$6,00')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Conversor' }).click();
+  await expect(page.getByLabel('Indicador').locator('option[value="uf"]')).toHaveCount(1);
+  await expect(page.getByLabel('Indicador').locator('option[value="libra_cobre"]')).toHaveCount(0);
+  await expect(page.getByLabel('Indicador').locator('option[value="dolar"]')).toHaveCount(1);
+});
