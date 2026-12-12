@@ -1,88 +1,48 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
+import { crearStoreLocal } from '@/lib/local-storage-store';
 import { INDICADOR_CODIGOS, type IndicadorCodigo } from '@/types/indicador';
 
+// Clave y formato historicos (JSON array de codigos): no cambiarlos, o los
+// usuarios perderian sus favoritos.
 const STORAGE_KEY = 'pulso.favoritos';
 
-let cache: IndicadorCodigo[] = [];
-let cacheInitialized = false;
-const listeners = new Set<() => void>();
+const SIN_FAVORITOS: IndicadorCodigo[] = [];
 
 function parseFavoritos(raw: string | null): IndicadorCodigo[] {
-  if (!raw) return [];
+  if (!raw) return SIN_FAVORITOS;
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return SIN_FAVORITOS;
     return parsed.filter((codigo): codigo is IndicadorCodigo =>
       (INDICADOR_CODIGOS as readonly string[]).includes(codigo),
     );
   } catch {
-    return [];
+    return SIN_FAVORITOS;
   }
 }
 
-function readFromStorage(): IndicadorCodigo[] {
-  try {
-    return parseFavoritos(window.localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return [];
-  }
-}
-
-function writeToStorage(favoritos: IndicadorCodigo[]) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(favoritos));
-  } catch {
-    // localStorage no disponible (modo privado, cuota excedida, etc.)
-  }
-}
-
-function getSnapshot(): IndicadorCodigo[] {
-  if (!cacheInitialized) {
-    cache = readFromStorage();
-    cacheInitialized = true;
-  }
-  return cache;
-}
-
-const EMPTY_FAVORITOS: IndicadorCodigo[] = [];
-
-function getServerSnapshot(): IndicadorCodigo[] {
-  return EMPTY_FAVORITOS;
-}
-
-function subscribe(onStoreChange: () => void) {
-  listeners.add(onStoreChange);
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) {
-      cache = parseFavoritos(event.newValue);
-      onStoreChange();
-    }
-  };
-  window.addEventListener('storage', handleStorage);
-  return () => {
-    listeners.delete(onStoreChange);
-    window.removeEventListener('storage', handleStorage);
-  };
-}
-
-function setFavoritosStore(next: IndicadorCodigo[]) {
-  cache = next;
-  cacheInitialized = true;
-  writeToStorage(next);
-  listeners.forEach((listener) => listener());
-}
+const store = crearStoreLocal<IndicadorCodigo[]>({
+  clave: STORAGE_KEY,
+  parse: parseFavoritos,
+  serialize: (favoritos) => JSON.stringify(favoritos),
+  valorServidor: SIN_FAVORITOS,
+});
 
 export function useFavoritos() {
-  const favoritos = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const favoritos = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
 
   const toggleFavorito = useCallback((codigo: IndicadorCodigo) => {
-    const current = getSnapshot();
+    const current = store.getSnapshot();
     const next = current.includes(codigo)
       ? current.filter((c) => c !== codigo)
       : [...current, codigo];
-    setFavoritosStore(next);
+    store.set(next);
   }, []);
 
   const esFavorito = useCallback(

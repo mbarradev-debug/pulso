@@ -27,7 +27,9 @@ export function IndicatorCard({
   seleccionado,
   onSelect,
 }: IndicatorCardProps) {
-  const noDisponible = !isLoading && (error || !indicador);
+  // Con datos solo si no esta cargando, no hay error y llego el indicador: asi
+  // la rama que los muestra recibe un Indicador ya comprobado, sin `!`.
+  const disponible = !isLoading && !error && indicador ? indicador : null;
   const { esFavorito, toggleFavorito } = useFavoritos();
 
   return (
@@ -71,15 +73,15 @@ export function IndicatorCard({
           <Skeleton className="mb-2 h-4 w-24" />
           <Skeleton className="mt-2 h-6 w-16" />
         </div>
-      ) : noDisponible ? (
-        <p className="mt-3 text-sm text-foreground-secondary">Dato no disponible</p>
-      ) : (
+      ) : disponible ? (
         <div className="animate-fade-in">
-          <p className="mt-1 truncate text-sm text-foreground">{indicador!.nombre}</p>
+          <p className="mt-1 truncate text-sm text-foreground">{disponible.nombre}</p>
           <span className="mono mt-2 block text-lg font-semibold text-foreground">
-            {formatValor(indicador!)}
+            {formatValor(disponible)}
           </span>
         </div>
+      ) : (
+        <p className="mt-3 text-sm text-foreground-secondary">Dato no disponible</p>
       )}
     </div>
   );
