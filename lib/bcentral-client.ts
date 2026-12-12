@@ -32,7 +32,7 @@ interface SerieMeta {
 
 // Códigos de serie confirmados contra el catálogo del Banco Central y, salvo
 // donde se indica lo contrario, contra una llamada real a GetSeries — ver
-// docs/migracion-banco-central.md para el detalle de cada uno.
+// la tabla de series en docs/banco-central.md.
 const SERIES: Record<IndicadorCodigo, SerieMeta> = {
   uf: {
     codigoSerie: 'F073.UFF.PRE.Z.D',
@@ -274,7 +274,7 @@ export function fechaISO(date: Date): string {
 // Ultimo punto real disponible en la ventana pedida. NOTA: el Banco Central
 // puede rellenar fechas mas alla de la ultima publicacion real repitiendo el
 // ultimo valor conocido con statusCode "OK" en vez de omitirlas o marcarlas
-// distinto (ver docs/migracion-banco-central.md) - esta funcion no intenta
+// distinto (ver "Padding" en docs/banco-central.md) - esta funcion no intenta
 // detectar ni corregir ese relleno, devuelve literalmente el ultimo punto
 // cronologico con dato real. Cualquier logica mas fina para decidir que
 // cuenta como "valor vigente" queda para quien construya el snapshot.

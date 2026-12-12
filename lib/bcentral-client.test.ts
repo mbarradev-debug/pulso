@@ -101,7 +101,7 @@ describe('bcentral-client', () => {
     // La UF se recalcula por interpolacion diaria: no deberia quedar plana
     // por varios dias seguidos. El Banco Central igual repite el ultimo
     // valor conocido con statusCode "OK" para fechas mas alla de lo
-    // realmente publicado (ver docs/migracion-banco-central.md). Este
+    // realmente publicado (ver docs/banco-central.md). Este
     // cliente NO intenta detectar ni corregir esa corrida: devuelve
     // literalmente el ultimo punto cronologico, tal como llega.
     vi.mocked(fetch).mockResolvedValueOnce(

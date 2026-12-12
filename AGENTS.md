@@ -117,7 +117,8 @@ proxy.ts                            Returns 404 for /dev/ui in production
 next.config.ts                      Security headers for every route; no x-powered-by
 e2e/                                Playwright tests; mocks.ts mocks /api/indicadores* in the browser
 public/                             Favicons and privacy.html (privacy policy for the Chrome extension)
-docs/                               Internal documentation (English): architecture, API, Banco Central, decisions
+docs/                               Internal documentation (English): architecture.md, api.md, banco-central.md,
+                                    decisions.md, and images/ (the README screenshot)
 .github/workflows/ci.yml            CI on pull requests and pushes to main: Lint, Type check, Unit tests, E2E tests, Build
 .github/dependabot.yml              Weekly npm and GitHub Actions updates; minor and patch grouped, next with eslint-config-next
 .github/pull_request_template.md    PR template: summary, Linear issue, checks, API contract impact
