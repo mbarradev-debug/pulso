@@ -113,5 +113,7 @@ e2e/                                Playwright tests; mocks.ts mocks /api/indica
 public/                             Favicons and privacy.html (privacy policy for the Chrome extension)
 docs/                               Internal documentation (Spanish, partly outdated)
 .github/workflows/ci.yml            CI on pull requests and pushes to main: Lint, Type check, Unit tests, E2E tests, Build
+.github/dependabot.yml              Weekly npm and GitHub Actions updates; minor and patch grouped, next with eslint-config-next
+.github/pull_request_template.md    PR template: summary, Linear issue, checks, API contract impact
 .husky/pre-commit                   Runs lint-staged (ESLint and Prettier)
 ```
