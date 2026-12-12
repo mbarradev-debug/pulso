@@ -122,27 +122,95 @@ describe('GET /api/indicadores/[codigo]/[anio]', () => {
     expect(body.error).toContain('anio invalido');
   });
 
-  it('responde 502 cuando Banco Central falla (Codigo distinto de 0 con HTTP 200) para un codigo y anio validos', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(respuestaError());
+  describe('502 sin detalles internos', () => {
+    const MENSAJE_GENERICO = 'No se pudo obtener el indicador desde el Banco Central';
 
-    const response = await callRoute('dolar', '2020');
+    function respuestaHtml(): Response {
+      return {
+        arrayBuffer: async () => bufferLatin1('<html><body>Servicio en mantencion</body></html>'),
+      } as Response;
+    }
 
-    expect(response.status).toBe(502);
-    const body = (await response.json()) as { error: string };
-    expect(body.error).toContain('dolar');
-  });
+    async function expectErrorGenerico(response: Response) {
+      expect(response.status).toBe(502);
+      const body = (await response.json()) as { error: string };
+      expect(body.error).toBe(MENSAJE_GENERICO);
+      return body.error;
+    }
 
-  it('responde 502 cuando hay un error de red', async () => {
-    vi.mocked(fetch).mockRejectedValueOnce(new Error('fetch failed'));
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
 
-    const response = await callRoute('dolar', '2020');
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
 
-    expect(response.status).toBe(502);
-    const body = (await response.json()) as { error: string };
-    expect(body.error).toContain('fetch failed');
+    it('Banco Central con Codigo distinto de 0 (HTTP 200): no expone codigo, serie, Codigo ni Descripcion', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(respuestaError());
+
+      const error = await expectErrorGenerico(await callRoute('dolar', '2020'));
+
+      expect(error).not.toContain('dolar');
+      expect(error).not.toContain('F073.TCO.PRE.Z.D');
+      expect(error).not.toContain('-50');
+      expect(error).not.toContain('internal error');
+    });
+
+    it('error de red: no expone el mensaje de la excepcion', async () => {
+      vi.mocked(fetch).mockRejectedValueOnce(new Error('fetch failed: ECONNRESET'));
+
+      const error = await expectErrorGenerico(await callRoute('dolar', '2020'));
+
+      expect(error).not.toContain('fetch failed');
+      expect(error).not.toContain('ECONNRESET');
+    });
+
+    it('sin credenciales: no expone los nombres de las variables de entorno', async () => {
+      vi.unstubAllEnvs();
+      vi.stubEnv('BCENTRAL_USER', '');
+      vi.stubEnv('BCENTRAL_PASS', '');
+
+      const error = await expectErrorGenerico(await callRoute('dolar', '2020'));
+
+      expect(error).not.toContain('BCENTRAL');
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('un body que no es JSON responde el mismo 502 generico', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(respuestaHtml());
+
+      const error = await expectErrorGenerico(await callRoute('dolar', '2020'));
+
+      expect(error).not.toContain('Unexpected token');
+      expect(error).not.toContain('JSON');
+    });
+
+    it('el detalle queda en el log del servidor, sin credenciales ni la URL', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(respuestaError());
+
+      await callRoute('dolar', '2020');
+
+      expect(console.error).toHaveBeenCalledTimes(1);
+      const log = vi.mocked(console.error).mock.calls[0].map(String).join(' ');
+      expect(log).toContain('dolar');
+      expect(log).toContain('F073.TCO.PRE.Z.D');
+      expect(log).toContain('-50');
+      expect(log).not.toContain('usuario-test');
+      expect(log).not.toContain('clave-test');
+      expect(log).not.toContain('si3.bcentral.cl');
+    });
   });
 
   describe('Cache-Control', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     it('las respuestas 200 se pueden guardar en el CDN por la misma ventana que el fetch', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(respuestaOk());
 

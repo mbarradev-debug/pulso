@@ -13,6 +13,7 @@ import { INDICADOR_CODIGOS, type IndicadorCodigo } from '@/types/indicador';
 //   errores llevan `no-store` para que nunca se guarden.
 const CACHE_CONTROL_OK = `public, s-maxage=${REVALIDATE_SECONDS}, stale-while-revalidate=${REVALIDATE_SECONDS}`;
 const CACHE_CONTROL_ERROR = 'no-store';
+const MENSAJE_ERROR_502 = 'No se pudo obtener el indicador desde el Banco Central';
 
 function respuestaError(error: string, status: 400 | 502) {
   return NextResponse.json(
@@ -74,11 +75,16 @@ export async function GET(
       headers: { 'Cache-Control': CACHE_CONTROL_OK },
     });
   } catch (error) {
+    // El detalle (serie, Codigo, mensaje original) solo va al log del
+    // servidor; el cliente recibe siempre el mismo mensaje generico. Nunca se
+    // registra la URL de la peticion: lleva user y pass en el query string.
     if (error instanceof BancoCentralApiError) {
-      return respuestaError(`Banco Central fallo para ${codigo}: ${error.message}`, 502);
+      console.error(
+        `Banco Central fallo para ${codigo} (serie ${error.codigoSerie}, Codigo ${error.codigoRespuesta ?? 'N/A'}): ${error.message}`,
+      );
+    } else {
+      console.error(`Error inesperado obteniendo el historico de ${codigo}:`, error);
     }
-    const message =
-      error instanceof Error ? error.message : 'Error desconocido al consultar Banco Central';
-    return respuestaError(message, 502);
+    return respuestaError(MENSAJE_ERROR_502, 502);
   }
 }
