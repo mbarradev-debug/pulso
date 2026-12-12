@@ -37,7 +37,10 @@ async function fetchSerieAnioSeguro(
 const ANIOS_HACIA_ATRAS = 2;
 
 export function useIndicadorHistory(codigo: IndicadorCodigo, fechaAncla: Date) {
-  const anioAncla = fechaAncla.getFullYear();
+  // Anio en UTC: el ancla suele ser la `fecha` de un dato (dia de calendario a
+  // medianoche UTC). Con getFullYear, en Chile el 1 de enero caeria en el anio
+  // anterior y no se pediria el anio del dato.
+  const anioAncla = fechaAncla.getUTCFullYear();
   const anios = Array.from({ length: ANIOS_HACIA_ATRAS + 1 }, (_, i) => anioAncla - i);
 
   const { data, error, isLoading, isValidating } = useSWR(

@@ -13,7 +13,7 @@ import {
 import { Line } from 'react-chartjs-2';
 import { Skeleton } from '@/components/Skeleton';
 import { useIndicadorHistory } from '@/hooks/useIndicadorHistory';
-import { formatFecha, formatValorPorUnidad } from '@/lib/format';
+import { formatFechaDato, formatFechaDatoCorta, formatValorPorUnidad } from '@/lib/format';
 import type { IndicadorCodigo } from '@/types/indicador';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler);
@@ -34,8 +34,6 @@ const MESES_POR_RANGO: Record<Rango, number> = {
 // la cantidad real de puntos en cada rango, sin asumir de antemano que indicadores
 // son mensuales.
 const MIN_PUNTOS_RANGO = 3;
-
-const labelFormatter = new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: '2-digit' });
 
 function getCssVar(name: string, fallback: string): string {
   if (typeof window === 'undefined') return fallback;
@@ -68,7 +66,7 @@ export function HistoryChart({ codigo, fechaReferencia, unidadMedida }: HistoryC
     if (!data) return RANGOS;
     const contarEnRango = (meses: number) => {
       const corte = new Date(fechaAncla);
-      corte.setMonth(corte.getMonth() - meses);
+      corte.setUTCMonth(corte.getUTCMonth() - meses);
       return data.filter((punto) => new Date(punto.fecha) >= corte).length;
     };
     // "1A" siempre queda visible como respaldo, aunque no alcance el minimo.
@@ -89,7 +87,7 @@ export function HistoryChart({ codigo, fechaReferencia, unidadMedida }: HistoryC
   const serieVisible = useMemo(() => {
     if (!data) return [];
     const corte = new Date(fechaAncla);
-    corte.setMonth(corte.getMonth() - MESES_POR_RANGO[rango]);
+    corte.setUTCMonth(corte.getUTCMonth() - MESES_POR_RANGO[rango]);
     const enRango = data.filter((punto) => new Date(punto.fecha) >= corte);
     return enRango.slice().reverse();
   }, [data, rango, fechaAncla]);
@@ -138,7 +136,7 @@ export function HistoryChart({ codigo, fechaReferencia, unidadMedida }: HistoryC
           <Line
             className="animate-fade-in"
             data={{
-              labels: serieVisible.map((punto) => labelFormatter.format(new Date(punto.fecha))),
+              labels: serieVisible.map((punto) => formatFechaDatoCorta(punto.fecha)),
               datasets: [
                 {
                   data: serieVisible.map((punto) => punto.valor),
@@ -171,7 +169,7 @@ export function HistoryChart({ codigo, fechaReferencia, unidadMedida }: HistoryC
                   callbacks: {
                     title: (items) => {
                       const punto = serieVisible[items[0]?.dataIndex ?? -1];
-                      return punto ? formatFecha(punto.fecha) : '';
+                      return punto ? formatFechaDato(punto.fecha) : '';
                     },
                     label: (item) =>
                       typeof item.parsed.y === 'number'
