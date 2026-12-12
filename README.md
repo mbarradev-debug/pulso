@@ -40,7 +40,7 @@ The Banco Central series code behind each indicator is in `lib/bcentral-client.t
 
 ## API
 
-Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached for up to 5 minutes (300 seconds). Error responses from the history endpoint are never cached (`Cache-Control: no-store`).
+Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
 
 ### `GET /api/indicadores`
 

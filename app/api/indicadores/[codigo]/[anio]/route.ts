@@ -1,17 +1,24 @@
 import { NextResponse } from 'next/server';
-import { BancoCentralApiError, REVALIDATE_SECONDS, getSerieHistorica } from '@/lib/bcentral-client';
+import {
+  BancoCentralApiError,
+  getSerieHistorica,
+  getTtlSerieHistorica,
+} from '@/lib/bcentral-client';
 import { INDICADOR_CODIGOS, type IndicadorCodigo } from '@/types/indicador';
 
 // Ruta dinamica: no usa `dynamic = 'force-static'` ni `revalidate`. Con
 // segmentos dinamicos eso convertia cada `codigo/anio` en una entrada ISR que
 // guardaba en cache tambien los 400 y 502, incluso para rutas invalidas. La
 // cache vive en dos lugares:
-// - el `fetch` a Banco Central usa el Data Cache (`next.revalidate` en
-//   lib/bcentral-client.ts), asi que no se repiten llamadas dentro de la
-//   ventana aunque la ruta se ejecute en cada peticion;
-// - las respuestas 200 llevan un Cache-Control explicito para el CDN, y los
-//   errores llevan `no-store` para que nunca se guarden.
-const CACHE_CONTROL_OK = `public, s-maxage=${REVALIDATE_SECONDS}, stale-while-revalidate=${REVALIDATE_SECONDS}`;
+// - getSerieHistorica guarda la serie con unstable_cache por su TTL (1 h
+//   diarias, 6 h mensuales, 7 dias anios cerrados), asi que no se repiten
+//   llamadas al Banco Central aunque la ruta se ejecute en cada peticion, y
+//   un error del Banco Central nunca queda guardado;
+// - las respuestas 200 llevan un Cache-Control para el CDN con ese mismo TTL,
+//   y los errores llevan `no-store` para que nunca se guarden.
+function cacheControlOk(ttl: number): string {
+  return `public, s-maxage=${ttl}, stale-while-revalidate=${ttl}`;
+}
 const CACHE_CONTROL_ERROR = 'no-store';
 const MENSAJE_ERROR_502 = 'No se pudo obtener el indicador desde el Banco Central';
 
@@ -72,7 +79,7 @@ export async function GET(
     const historico = await getSerieHistorica(codigo, firstdate, lastdate);
     return NextResponse.json(historico, {
       status: 200,
-      headers: { 'Cache-Control': CACHE_CONTROL_OK },
+      headers: { 'Cache-Control': cacheControlOk(getTtlSerieHistorica(codigo, lastdate)) },
     });
   } catch (error) {
     // El detalle (serie, Codigo, mensaje original) solo va al log del

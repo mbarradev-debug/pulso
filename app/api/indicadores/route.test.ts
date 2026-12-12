@@ -160,4 +160,30 @@ describe('GET /api/indicadores', () => {
       expect(body[codigo]?.valor).toBe(1);
     });
   });
+
+  describe('Cache-Control', () => {
+    it('las respuestas 200 se guardan en el CDN 1 hora, el TTL de la serie mas frecuente', async () => {
+      vi.mocked(fetch).mockImplementation(async () => respuestaOk(1));
+      const { GET } = await import('@/app/api/indicadores/route');
+
+      const response = await GET();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(
+        'public, s-maxage=3600, stale-while-revalidate=3600',
+      );
+    });
+
+    it('los 502 llevan no-store', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(fetch).mockImplementation(async () => respuestaError());
+      const { GET } = await import('@/app/api/indicadores/route');
+
+      const response = await GET();
+
+      expect(response.status).toBe(502);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      vi.mocked(console.error).mockRestore();
+    });
+  });
 });

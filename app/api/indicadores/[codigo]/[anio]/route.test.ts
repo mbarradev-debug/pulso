@@ -211,16 +211,33 @@ describe('GET /api/indicadores/[codigo]/[anio]', () => {
       vi.restoreAllMocks();
     });
 
-    it('las respuestas 200 se pueden guardar en el CDN por la misma ventana que el fetch', async () => {
+    it('un anio cerrado se guarda en el CDN 7 dias, la misma ventana que la cache de la serie', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(respuestaOk());
 
       const response = await callRoute('uf', '2020');
 
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe(
-        'public, s-maxage=300, stale-while-revalidate=300',
+        'public, s-maxage=604800, stale-while-revalidate=604800',
       );
     });
+
+    it.each([
+      ['diaria', 'dolar', 3600],
+      ['mensual', 'ipc', 21600],
+    ])(
+      'el anio en curso de una serie %s usa el TTL de su frecuencia',
+      async (_frecuencia, codigo, ttl) => {
+        vi.mocked(fetch).mockResolvedValueOnce(respuestaOk());
+
+        const response = await callRoute(codigo, String(new Date().getUTCFullYear()));
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe(
+          `public, s-maxage=${ttl}, stale-while-revalidate=${ttl}`,
+        );
+      },
+    );
 
     it.each([
       ['codigo invalido', 'no-existe', '2020'],
