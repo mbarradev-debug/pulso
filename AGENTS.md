@@ -107,10 +107,11 @@ lib/
   format.ts                         CLP, percentage and date formatting (es-CL)
 types/indicador.ts                  Indicator codes and API types
 proxy.ts                            Returns 404 for /dev/ui in production
+.nvmrc                              Node.js 24, used by CI and matching engines.node (24.x) and Vercel
 next.config.ts                      Security headers for every route; no x-powered-by
 e2e/                                Playwright tests; mocks.ts mocks /api/indicadores* in the browser
 public/                             Favicons and privacy.html (privacy policy for the Chrome extension)
 docs/                               Internal documentation (Spanish, partly outdated)
-.github/workflows/ci.yml            CI on pull requests: Lint, Type check, Unit tests, E2E tests, Build
+.github/workflows/ci.yml            CI on pull requests and pushes to main: Lint, Type check, Unit tests, E2E tests, Build
 .husky/pre-commit                   Runs lint-staged (ESLint and Prettier)
 ```

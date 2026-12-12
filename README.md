@@ -1,5 +1,7 @@
 # Pulso
 
+[![CI](https://github.com/mbarradev-debug/pulso/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mbarradev-debug/pulso/actions/workflows/ci.yml?query=branch%3Amain)
+
 A dashboard and JSON API for Chile's main economic indicators, with data from the Banco Central de Chile.
 
 **Live app:** https://pulso-cyan-zeta.vercel.app
@@ -115,7 +117,7 @@ curl https://pulso-cyan-zeta.vercel.app/api/indicadores/dolar/2025
 
 ## Running locally
 
-You need Node.js and npm. CI runs on Node.js 26.
+You need Node.js 24 and npm. The version is pinned in `.nvmrc`, so with nvm you can run `nvm use`. CI and Vercel use the same version.
 
 ```bash
 npm ci
@@ -176,7 +178,7 @@ Unit tests mock `fetch`, so they never call the Banco Central. The end-to-end te
 
 ## CI and deployment
 
-Every pull request to `main` runs GitHub Actions with five jobs: Lint, Type check, Unit tests, E2E tests and Build.
+Every pull request to `main` and every push to `main` runs GitHub Actions with five jobs: Lint, Type check, Unit tests, E2E tests and Build. The badge at the top shows the status of `main`.
 
 A daily Smoke workflow (`.github/workflows/smoke.yml`) sends three read-only GET requests to production and checks the status, `Content-Type` and JSON shape of both endpoints. You can run it from the Actions tab (Smoke → Run workflow) or locally with `node scripts/smoke.mjs` (set `BASE_URL` to point it elsewhere).
 
