@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache';
 import type {
   Indicador,
   IndicadorCodigo,
@@ -7,60 +8,91 @@ import type {
 
 const BASE_URL = 'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx';
 const REQUEST_TIMEOUT_MS = 8000;
-// Ventana del Data Cache de cada `fetch` a Banco Central. Debe coincidir con
-// `export const revalidate` en app/api/indicadores/route.ts: ese valor tiene
-// que ser un literal estatico y no puede importar esta constante, asi que se
-// sincroniza a mano. La ruta del historico es dinamica y la importa para su
-// Cache-Control.
-export const REVALIDATE_SECONDS = 300;
+// Cuanto se guarda cada serie (decision D4). La cache vive en unstable_cache
+// (ver getSerieHistorica), no en el Data Cache del fetch: asi solo se guardan
+// resultados ya validados y nunca un error del Banco Central.
+//
+// TTL_SERIE_DIARIA es tambien el `revalidate` de app/page.tsx y el s-maxage
+// de /api/indicadores: la home y el snapshot no pueden ser mas frescos que la
+// serie mas frecuente. app/page.tsx necesita un literal estatico, asi que ese
+// valor se sincroniza a mano.
+export const TTL_SERIE_DIARIA = 3600; // 1 h
+export const TTL_SERIE_MENSUAL = 21600; // 6 h
+export const TTL_ANIO_CERRADO = 604800; // 7 dias: un anio que ya termino no cambia
+
+type Frecuencia = 'diaria' | 'mensual';
 
 interface SerieMeta {
   codigoSerie: string;
   nombre: string;
   unidadMedida: string;
+  // Coincide con el sufijo del codigo de serie: .D diaria, .M mensual.
+  frecuencia: Frecuencia;
 }
 
 // Códigos de serie confirmados contra el catálogo del Banco Central y, salvo
 // donde se indica lo contrario, contra una llamada real a GetSeries — ver
 // docs/migracion-banco-central.md para el detalle de cada uno.
 const SERIES: Record<IndicadorCodigo, SerieMeta> = {
-  uf: { codigoSerie: 'F073.UFF.PRE.Z.D', nombre: 'Unidad de fomento (UF)', unidadMedida: 'Pesos' },
+  uf: {
+    codigoSerie: 'F073.UFF.PRE.Z.D',
+    nombre: 'Unidad de fomento (UF)',
+    unidadMedida: 'Pesos',
+    frecuencia: 'diaria',
+  },
   ivp: {
     codigoSerie: 'F073.IVP.PRE.Z.D',
     nombre: 'Indice de valor promedio (IVP)',
     unidadMedida: 'Pesos',
+    frecuencia: 'diaria',
   },
-  dolar: { codigoSerie: 'F073.TCO.PRE.Z.D', nombre: 'Dolar observado', unidadMedida: 'Pesos' },
-  euro: { codigoSerie: 'F072.CLP.EUR.N.O.D', nombre: 'Euro', unidadMedida: 'Pesos' },
+  dolar: {
+    codigoSerie: 'F073.TCO.PRE.Z.D',
+    nombre: 'Dolar observado',
+    unidadMedida: 'Pesos',
+    frecuencia: 'diaria',
+  },
+  euro: {
+    codigoSerie: 'F072.CLP.EUR.N.O.D',
+    nombre: 'Euro',
+    unidadMedida: 'Pesos',
+    frecuencia: 'diaria',
+  },
   ipc: {
     codigoSerie: 'F074.IPC.VAR.Z.Z.C.M',
     nombre: 'Indice de Precios al Consumidor (IPC)',
     unidadMedida: 'Porcentaje',
+    frecuencia: 'mensual',
   },
   utm: {
     codigoSerie: 'F073.UTR.PRE.Z.M',
     nombre: 'Unidad Tributaria Mensual (UTM)',
     unidadMedida: 'Pesos',
+    frecuencia: 'mensual',
   },
   imacec: {
     codigoSerie: 'F032.IMC.V12.Z.Z.2018.Z.Z.0.M',
     nombre: 'Imacec',
     unidadMedida: 'Porcentaje',
+    frecuencia: 'mensual',
   },
   tpm: {
     codigoSerie: 'F022.TPM.TIN.D001.NO.Z.D',
     nombre: 'Tasa de Politica Monetaria (TPM)',
     unidadMedida: 'Porcentaje',
+    frecuencia: 'diaria',
   },
   libra_cobre: {
     codigoSerie: 'F019.PPB.PRE.100.D',
     nombre: 'Libra de cobre',
     unidadMedida: 'Dolar',
+    frecuencia: 'diaria',
   },
   tasa_desempleo: {
     codigoSerie: 'F049.DES.TAS.INE9.10.M',
     nombre: 'Tasa de desempleo',
     unidadMedida: 'Porcentaje',
+    frecuencia: 'mensual',
   },
 };
 
@@ -127,18 +159,13 @@ async function llamarGetSeries(
 
   let buffer: ArrayBuffer;
   try {
-    // NOTA: si Banco Central responde con un error a nivel de body (Codigo
-    // distinto de 0, ver mas abajo) el HTTP sigue siendo 200 - Next.js igual
-    // cachea esa respuesta como si fuera valida por REVALIDATE_SECONDS. No
-    // se intenta evitar esto: el fallback por indicador (ver
-    // app/api/indicadores/route.ts) ya cubre ese caso sirviendo el ultimo
-    // valor bueno cacheado, asi que el peor escenario es no poder
-    // "recuperarse" de un error transitorio de Banco Central hasta que
-    // venza la ventana de cache, no un dato peor que el que ya se mostraba.
-    const response = await fetch(url, {
-      signal: controller.signal,
-      next: { revalidate: REVALIDATE_SECONDS },
-    });
+    // `no-store`: el fetch nunca usa el Data Cache. El Banco Central responde
+    // sus errores con HTTP 200 (Codigo distinto de 0, ver mas abajo), y el
+    // Data Cache los guardaria como validos durante todo el TTL: con 7 dias
+    // para anios cerrados, un error pasajero se serviria una semana. La
+    // cache esta un nivel mas arriba, en getSerieHistorica, y solo guarda
+    // resultados que ya pasaron todas las validaciones.
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
     buffer = await response.arrayBuffer();
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
@@ -194,7 +221,7 @@ function obsAPuntos(obs: ObsBanco[] | null): SerieHistoricaPunto[] {
     .map((o) => ({ fecha: parseFechaBanco(o.indexDateString), valor: Number(o.value) }));
 }
 
-export async function getSerieHistorica(
+async function consultarSerieHistorica(
   codigo: IndicadorCodigo,
   firstdate: string,
   lastdate: string,
@@ -207,6 +234,35 @@ export async function getSerieHistorica(
     unidad_medida: meta.unidadMedida,
     serie: obsAPuntos(data.Series.Obs),
   };
+}
+
+// TTL de una consulta: 7 dias si `lastdate` cae en un anio ya cerrado; si no,
+// el de la frecuencia de la serie. Se exporta para que la ruta del historico
+// use la misma ventana en su Cache-Control.
+export function getTtlSerieHistorica(codigo: IndicadorCodigo, lastdate: string): number {
+  const anioConsulta = Number(lastdate.slice(0, 4));
+  if (anioConsulta < new Date().getUTCFullYear()) {
+    return TTL_ANIO_CERRADO;
+  }
+  return SERIES[codigo].frecuencia === 'diaria' ? TTL_SERIE_DIARIA : TTL_SERIE_MENSUAL;
+}
+
+// Cachea el resultado con unstable_cache y no con el Data Cache del fetch:
+// unstable_cache solo guarda lo que la funcion devuelve, asi que un error
+// (Codigo distinto de 0, body invalido, timeout, red, credenciales) se
+// propaga sin quedar guardado y la siguiente llamada vuelve a consultar.
+// La clave es codigo + rango de fechas; las credenciales no forman parte de
+// ella ni del valor guardado. Se eligio unstable_cache y no `use cache`
+// porque `use cache` exige activar cacheComponents en toda la app.
+export async function getSerieHistorica(
+  codigo: IndicadorCodigo,
+  firstdate: string,
+  lastdate: string,
+): Promise<SerieHistorica> {
+  const cacheada = unstable_cache(consultarSerieHistorica, ['bcentral-serie-historica'], {
+    revalidate: getTtlSerieHistorica(codigo, lastdate),
+  });
+  return cacheada(codigo, firstdate, lastdate);
 }
 
 function fechaISO(date: Date): string {

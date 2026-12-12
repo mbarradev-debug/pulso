@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
+import { TTL_SERIE_DIARIA } from '@/lib/bcentral-client';
 import { obtenerSnapshot } from '@/lib/indicadores-snapshot';
 
-// Los Route Handlers no cachean por defecto en esta version de Next.js (sin
-// Cache Components): hace falta "dynamic = 'force-static'" ademas del
-// `next.revalidate` en el fetch de lib/bcentral-client.ts para que el
-// resultado efectivamente participe del cache. El numero debe coincidir con
-// REVALIDATE_SECONDS alla.
-export const dynamic = 'force-static';
-export const revalidate = 300;
+// Ruta dinamica: sin `dynamic = 'force-static'` ni `revalidate`. Como ruta
+// estatica, un build que no llegaba al Banco Central (por ejemplo sin
+// credenciales) respondia 502 al prerenderizar y Next la dejaba con
+// `revalidate: 0` para todo ese deploy. Ahora:
+// - cada serie se guarda con unstable_cache en lib/bcentral-client.ts, con
+//   su TTL, asi que armar el snapshot casi nunca llama al Banco Central;
+// - las respuestas 200 se guardan en el CDN por el TTL de la serie mas
+//   frecuente (1 h), y los 502 llevan `no-store`.
+const CACHE_CONTROL_OK = `public, s-maxage=${TTL_SERIE_DIARIA}, stale-while-revalidate=${TTL_SERIE_DIARIA}`;
 
 export async function GET() {
   const snapshot = await obtenerSnapshot();
@@ -15,9 +18,12 @@ export async function GET() {
   if (!snapshot) {
     return NextResponse.json(
       { error: 'No se pudo obtener ningun indicador desde el Banco Central' },
-      { status: 502 },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
-  return NextResponse.json(snapshot, { status: 200 });
+  return NextResponse.json(snapshot, {
+    status: 200,
+    headers: { 'Cache-Control': CACHE_CONTROL_OK },
+  });
 }

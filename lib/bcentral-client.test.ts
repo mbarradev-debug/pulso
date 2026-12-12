@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BancoCentralApiError, getSerieHistorica, getUltimoValor } from '@/lib/bcentral-client';
+import {
+  BancoCentralApiError,
+  TTL_ANIO_CERRADO,
+  TTL_SERIE_DIARIA,
+  TTL_SERIE_MENSUAL,
+  getSerieHistorica,
+  getUltimoValor,
+} from '@/lib/bcentral-client';
 
 // La API declara charset=ISO-8859-1 en el Content-Type. Estos helpers simulan
 // exactamente eso: codifican un string como bytes Latin-1 (no UTF-8) para que
@@ -346,5 +353,170 @@ describe('bcentral-client', () => {
       BancoCentralApiError,
     );
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  // vitest-setup.ts instala por defecto una cache que no guarda nada. Aqui se
+  // instala una en memoria con la misma interfaz que usa unstable_cache, para
+  // comprobar que guarda lo valido con su TTL y nunca un error.
+  describe('cache de las series', () => {
+    interface EntradaCache {
+      kind: string;
+      data: { body: string };
+      revalidate: number;
+    }
+
+    let guardadas: Map<string, EntradaCache>;
+
+    function respuestaOk(seriesId: string) {
+      return mockRespuesta({
+        Codigo: 0,
+        Descripcion: 'Success',
+        Series: {
+          descripEsp: 'Serie',
+          descripIng: 'Series',
+          seriesId,
+          Obs: [{ indexDateString: '01-07-2020', value: '100', statusCode: 'OK' }],
+        },
+        SeriesInfos: [],
+      });
+    }
+
+    beforeEach(() => {
+      guardadas = new Map();
+      (globalThis as { __incrementalCache?: unknown }).__incrementalCache = {
+        generateSimpleCacheKey: async (clave: string) => clave,
+        get: async (clave: string) => {
+          const entrada = guardadas.get(clave);
+          return entrada ? { value: entrada, isStale: false } : null;
+        },
+        set: async (clave: string, entrada: EntradaCache) => {
+          guardadas.set(clave, entrada);
+        },
+      };
+    });
+
+    it('una serie valida se guarda: la segunda llamada no consulta al Banco Central', async () => {
+      vi.mocked(fetch).mockResolvedValue(respuestaOk('F073.UFF.PRE.Z.D'));
+
+      const primera = await getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+      const segunda = await getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+
+      expect(segunda).toEqual(primera);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('la clave incluye el indicador y el rango: otra consulta vuelve a llamar', async () => {
+      vi.mocked(fetch).mockResolvedValue(respuestaOk('F073.UFF.PRE.Z.D'));
+
+      await getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+      await getSerieHistorica('uf', '2021-01-01', '2021-12-31');
+      await getSerieHistorica('dolar', '2020-01-01', '2020-12-31');
+
+      expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+      [
+        'Codigo distinto de 0 con HTTP 200',
+        () =>
+          mockRespuesta({
+            Codigo: -1,
+            Descripcion: 'Error temporal',
+            Series: { descripEsp: null, descripIng: null, seriesId: null, Obs: null },
+            SeriesInfos: [],
+          }),
+      ],
+      [
+        'HTTP de error con body HTML',
+        () =>
+          ({
+            ok: false,
+            status: 503,
+            arrayBuffer: async () => bufferLatin1('<html>Service Unavailable</html>'),
+          }) as Response,
+      ],
+    ])(
+      'un error (%s) no se guarda: la siguiente llamada vuelve a consultar',
+      async (_caso, error) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.mocked(fetch)
+          .mockResolvedValueOnce(error())
+          .mockResolvedValueOnce(respuestaOk('F073.UFF.PRE.Z.D'));
+
+        await expect(getSerieHistorica('uf', '2020-01-01', '2020-12-31')).rejects.toBeInstanceOf(
+          BancoCentralApiError,
+        );
+        const serie = await getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+
+        expect(serie.serie).toHaveLength(1);
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(guardadas.size).toBe(1);
+        vi.mocked(console.error).mockRestore();
+      },
+    );
+
+    it('un timeout no se guarda: la siguiente llamada vuelve a consultar', async () => {
+      vi.useFakeTimers();
+      vi.mocked(fetch)
+        .mockImplementationOnce(
+          (_url, init) =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+              );
+            }),
+        )
+        .mockResolvedValueOnce(respuestaOk('F073.UFF.PRE.Z.D'));
+
+      const primera = getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+      const rechazo = expect(primera).rejects.toThrow('Tiempo de espera agotado');
+      await vi.advanceTimersByTimeAsync(8000);
+      await rechazo;
+      vi.useRealTimers();
+
+      await getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(guardadas.size).toBe(1);
+    });
+
+    it('el fetch al Banco Central no usa el Data Cache de Next', async () => {
+      vi.mocked(fetch).mockResolvedValue(respuestaOk('F073.UFF.PRE.Z.D'));
+
+      await getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+
+      expect(vi.mocked(fetch).mock.calls[0][1]).toMatchObject({ cache: 'no-store' });
+    });
+
+    it.each([
+      ['una serie diaria del anio en curso', 'dolar', 'F073.TCO.PRE.Z.D', false, TTL_SERIE_DIARIA],
+      [
+        'una serie mensual del anio en curso',
+        'ipc',
+        'F074.IPC.VAR.Z.Z.C.M',
+        false,
+        TTL_SERIE_MENSUAL,
+      ],
+      [
+        'un anio cerrado, aunque la serie sea diaria',
+        'dolar',
+        'F073.TCO.PRE.Z.D',
+        true,
+        TTL_ANIO_CERRADO,
+      ],
+    ] as const)('%s se guarda con su TTL', async (_caso, codigo, seriesId, cerrado, ttl) => {
+      vi.mocked(fetch).mockResolvedValue(respuestaOk(seriesId));
+      const anio = new Date().getUTCFullYear() - (cerrado ? 1 : 0);
+
+      await getSerieHistorica(codigo, `${anio}-01-01`, `${anio}-12-31`);
+
+      expect([...guardadas.values()].map((entrada) => entrada.revalidate)).toEqual([ttl]);
+    });
+
+    it('los TTL siguen la decision D4: 1 h, 6 h y 7 dias', () => {
+      expect(TTL_SERIE_DIARIA).toBe(3600);
+      expect(TTL_SERIE_MENSUAL).toBe(21600);
+      expect(TTL_ANIO_CERRADO).toBe(604800);
+    });
   });
 });
