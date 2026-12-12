@@ -85,7 +85,7 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
 
 ## Banco Central API quirks
 
-`lib/bcentral-client.ts` already handles these. Don't undo them:
+`lib/bcentral-client.ts` already handles these. Don't undo them. [docs/banco-central.md](docs/banco-central.md) has the series table and the details:
 
 - The body is ISO-8859-1. Decode `arrayBuffer()` with `TextDecoder('iso-8859-1')`, because `response.json()` would corrupt accents.
 - Errors come with HTTP 200 and a non-zero `Codigo` in the body.
@@ -109,14 +109,15 @@ lib/
   aviso-extension.ts                Extension banner storage key and its pre-paint inline script
   bcentral-client.ts                Banco Central client and series codes
   indicadores-snapshot.ts           Snapshot builder with the in-memory per-indicator fallback
-  format.ts                         CLP, percentage and date formatting (es-CL)
+  format.ts                         CLP, US dollar, percentage and date formatting (es-CL)
+  local-storage-store.ts            Shared localStorage store for useSyncExternalStore (favorites, banner)
 types/indicador.ts                  Indicator codes and API types
 proxy.ts                            Returns 404 for /dev/ui in production
 .nvmrc                              Node.js 24, used by CI and matching engines.node (24.x) and Vercel
 next.config.ts                      Security headers for every route; no x-powered-by
 e2e/                                Playwright tests; mocks.ts mocks /api/indicadores* in the browser
 public/                             Favicons and privacy.html (privacy policy for the Chrome extension)
-docs/                               Internal documentation (Spanish, partly outdated)
+docs/                               Internal documentation (English): architecture, API, Banco Central, decisions
 .github/workflows/ci.yml            CI on pull requests and pushes to main: Lint, Type check, Unit tests, E2E tests, Build
 .github/dependabot.yml              Weekly npm and GitHub Actions updates; minor and patch grouped, next with eslint-config-next
 .github/pull_request_template.md    PR template: summary, Linear issue, checks, API contract impact
