@@ -103,7 +103,7 @@ describe('useIndicadorHistory', () => {
   });
 
   it('con un ancla del 1 de enero (medianoche UTC) pide ese anio, no el anterior', async () => {
-    vi.mocked(fetch).mockImplementation(async (input) =>
+    vi.mocked(fetch).mockImplementation(async () =>
       respuestaSerie('uf', 'UF', '2026-01-01T00:00:00.000Z', 1),
     );
 
