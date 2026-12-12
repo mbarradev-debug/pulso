@@ -195,7 +195,7 @@ Internal documentation, in English, lives in [`docs/`](docs):
 - [Banco Central](docs/banco-central.md): credentials, series codes and the quirks of its API.
 - [Decisions](docs/decisions.md): what was decided and why.
 
-AGENTS.md has the rules for AI coding agents working on this repository.
+To propose a change, read [CONTRIBUTING.md](CONTRIBUTING.md). [AGENTS.md](AGENTS.md) has the rules for AI coding agents working on this repository.
 
 ## Data source
 
