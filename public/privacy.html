@@ -135,7 +135,7 @@
       </div>
 
       <h1>Política de privacidad</h1>
-      <p class="updated">Última actualización: 28 de agosto de 2026</p>
+      <p class="updated">Última actualización: 14 de diciembre de 2026</p>
 
       <div class="lead">
         <p>
@@ -147,16 +147,37 @@
       <h2>Qué se guarda y dónde</h2>
       <p>
         La extensión guarda <strong>únicamente en el almacenamiento local de tu navegador</strong>
-        (<code>chrome.storage.local</code>) tus preferencias de uso:
+        (<code>chrome.storage.local</code>) lo que necesita para funcionar. Según la versión y las
+        funciones que uses, puede guardar:
       </p>
       <ul>
-        <li>qué indicadores eliges mostrar en el popup;</li>
-        <li>la unidad y la dirección seleccionadas en el conversor.</li>
+        <li>
+          <strong>Tus preferencias:</strong> qué indicadores eliges mostrar, la unidad y la dirección
+          del conversor, el tema (claro, oscuro o según el sistema) y si quieres ver un valor en el
+          ícono de la extensión.
+        </li>
+        <li>
+          <strong>Los últimos valores recibidos</strong> de los indicadores, para mostrarlos al
+          instante al abrir la extensión y cuando no hay conexión.
+        </li>
+        <li>
+          <strong>Una copia temporal de los historiales</strong> de los indicadores del año en curso
+          y del anterior, para calcular la variación sin volver a descargarlos. Se renueva sola, y
+          las copias que ya no se usan se borran solas, junto con la fecha de esa última limpieza.
+        </li>
+        <li>
+          <strong>Los montos que tú decidas guardar</strong> en el conversor, con el nombre que les
+          pongas.
+        </li>
       </ul>
       <p>
-        Esta información <strong>nunca sale de tu dispositivo</strong>: no se sincroniza entre
-        equipos ni se envía a ningún servidor. Se elimina si desinstalas la extensión o borras los
-        datos del navegador.
+        El tema elegido se guarda además en el almacenamiento local de la propia ventana de la
+        extensión (<code>localStorage</code>), para aplicarlo sin parpadeo al abrirla.
+      </p>
+      <p>
+        Toda esta información <strong>nunca sale de tu dispositivo</strong>: no se sincroniza entre
+        equipos ni se envía a ningún servidor, tampoco a Pulso. Se elimina si desinstalas la
+        extensión o borras los datos del navegador.
       </p>
 
       <h2>Conexiones de red</h2>
@@ -165,6 +186,17 @@
         (<code>https://pulso-cyan-zeta.vercel.app</code>), que a su vez obtiene los datos del Banco
         Central de Chile. Estas peticiones sólo solicitan los valores de los indicadores y no
         incluyen ninguna información sobre ti.
+      </p>
+      <p>
+        Si activas el valor en el ícono, la extensión hace esa misma consulta
+        <strong>una vez por hora</strong> en segundo plano, para mantenerlo al día. Si no lo activas,
+        no hace consultas en segundo plano.
+      </p>
+      <p>
+        Los enlaces hacia el sitio de Pulso o hacia la página de la extensión en la Chrome Web Store
+        incluyen parámetros de campaña que solo indican desde dónde se abrió el enlace. No contienen
+        datos sobre ti ni identificadores. El sitio de Pulso cuenta sus visitas de forma agregada
+        con Vercel Web Analytics, que no usa cookies.
       </p>
 
       <h2>Contacto</h2>
