@@ -19,6 +19,14 @@ const ipcEjemplo: Indicador = {
   valor: -0.2,
 };
 
+const cobreEjemplo: Indicador = {
+  codigo: 'libra_cobre',
+  nombre: 'Libra de cobre',
+  unidad_medida: 'Dolar',
+  fecha: '2026-12-11T03:00:00.000Z',
+  valor: 5.5832,
+};
+
 describe('IndicatorCard', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -28,6 +36,12 @@ describe('IndicatorCard', () => {
     render(<IndicatorCard codigo="dolar" indicador={dolarEjemplo} />);
     expect(screen.getByText('Dólar observado')).toBeInTheDocument();
     expect(screen.getByText('$946')).toBeInTheDocument();
+  });
+
+  it('renderiza la libra de cobre en dolares con 2 decimales, no como pesos', () => {
+    render(<IndicatorCard codigo="libra_cobre" indicador={cobreEjemplo} />);
+    expect(screen.getByText('US$5,58')).toBeInTheDocument();
+    expect(screen.queryByText('$6')).not.toBeInTheDocument();
   });
 
   it('renderiza el valor formateado como porcentaje segun la unidad de medida', () => {

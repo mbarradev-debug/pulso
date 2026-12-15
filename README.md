@@ -8,14 +8,14 @@ A dashboard and JSON API for Chile's main economic indicators, with data from th
 
 Pulso is for anyone who needs today's UF, dollar or inflation figure without digging through official statistics portals. It is also a small API that other apps can consume, including the [Pulso UF y Dólar](https://chromewebstore.google.com/detail/pulso-uf-y-d%C3%B3lar/opakpmmcepebnccjjkhkgioopeadgihp) Chrome extension.
 
-![Pulso dashboard](docs/dashboard-screenshot.jpg)
+![Pulso dashboard](docs/images/dashboard-screenshot.jpg)
 
 ## Features
 
 - Latest value of 10 indicators, loaded on the server and refreshed in the browser.
 - History chart for the selected indicator with 1M, 1A (1 year) and 2A (2 years) ranges.
 - Favorites, saved in the browser's `localStorage`, shown first and filterable.
-- Converter between Chilean pesos (CLP) and any non-percentage indicator.
+- Converter between Chilean pesos (CLP) and the indicators measured in pesos. Percentages are shown without conversion, and copper (in US dollars) is not offered.
 - If one indicator fails to load, the others keep working; the server falls back to the last good value it has in memory.
 - A static privacy policy for the Chrome extension at [`/privacy.html`](https://pulso-cyan-zeta.vercel.app/privacy.html).
 
@@ -40,7 +40,7 @@ The Banco Central series code behind each indicator is in `lib/bcentral-client.t
 
 ## API
 
-Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached for up to 5 minutes (300 seconds). Error responses from the history endpoint are never cached (`Cache-Control: no-store`).
+Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
 
 ### `GET /api/indicadores`
 
@@ -178,13 +178,24 @@ Unit tests mock `fetch`, so they never call the Banco Central. The end-to-end te
 
 ## CI and deployment
 
-Every pull request to `main` and every push to `main` runs GitHub Actions with five jobs: Lint, Type check, Unit tests, E2E tests and Build. The badge at the top shows the status of `main`.
+Every pull request to `main` and every push to `main` runs GitHub Actions with five jobs: Lint, Type check, Unit tests, E2E tests and Build. Build first resolves the dependencies with `npm install --dry-run`, as Vercel does, so a peer dependency conflict fails CI instead of only the Vercel deploy. The badge at the top shows the status of `main`.
 
 A daily Smoke workflow (`.github/workflows/smoke.yml`) sends three read-only GET requests to production and checks the status, `Content-Type` and JSON shape of both endpoints. You can run it from the Actions tab (Smoke → Run workflow) or locally with `node scripts/smoke.mjs` (set `BASE_URL` to point it elsewhere).
 
 A Husky pre-commit hook runs ESLint and Prettier on the staged files.
 
 The app is deployed on Vercel through its Git integration, and `main` is the production branch. `BCENTRAL_USER` and `BCENTRAL_PASS` are set as environment variables in the Vercel project.
+
+## Documentation
+
+Internal documentation, in English, lives in [`docs/`](docs):
+
+- [Architecture](docs/architecture.md): layers, caching, the home page and its components.
+- [API](docs/api.md): the frozen contract in detail, with examples, errors and caching.
+- [Banco Central](docs/banco-central.md): credentials, series codes and the quirks of its API.
+- [Decisions](docs/decisions.md): what was decided and why.
+
+To propose a change, read [CONTRIBUTING.md](CONTRIBUTING.md). [AGENTS.md](AGENTS.md) has the rules for AI coding agents working on this repository.
 
 ## Data source
 

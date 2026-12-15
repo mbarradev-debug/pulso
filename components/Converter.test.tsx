@@ -39,7 +39,12 @@ function makeSnapshot(): IndicadoresSnapshot {
     utm: generico('utm'),
     imacec: generico('imacec'),
     tpm: generico('tpm'),
-    libra_cobre: generico('libra_cobre'),
+    libra_cobre: makeIndicador({
+      codigo: 'libra_cobre',
+      nombre: 'Libra de cobre',
+      unidad_medida: 'Dolar',
+      valor: 5.5832,
+    }),
     tasa_desempleo: generico('tasa_desempleo'),
   };
 }
@@ -91,5 +96,26 @@ describe('Converter', () => {
 
     expect(screen.getByText(/no convertible/i)).toBeInTheDocument();
     expect(screen.getByText('-0,20%')).toBeInTheDocument();
+  });
+
+  it('no ofrece la libra de cobre (en dolares) y si los indicadores en pesos y porcentaje', () => {
+    render(<Converter />);
+
+    const opciones = Array.from(
+      (screen.getByLabelText('Indicador') as HTMLSelectElement).options,
+    ).map((opcion) => opcion.value);
+
+    expect(opciones).not.toContain('libra_cobre');
+    expect(opciones).toEqual([
+      'uf',
+      'ivp',
+      'dolar',
+      'euro',
+      'ipc',
+      'utm',
+      'imacec',
+      'tpm',
+      'tasa_desempleo',
+    ]);
   });
 });

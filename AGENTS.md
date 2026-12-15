@@ -2,13 +2,9 @@
 
 Instructions for AI coding agents working on Pulso.
 
-<!-- BEGIN:nextjs-agent-rules -->
-
 ## Next.js version
 
 This version of Next.js has breaking changes: APIs, conventions and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code, and heed deprecation notices.
-
-<!-- END:nextjs-agent-rules -->
 
 ## Context
 
@@ -55,20 +51,25 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
 - Keep the per-indicator fallback in `lib/indicadores-snapshot.ts`: if one series fails, the others are still served, and the failed one falls back to its last good value.
 - Keep strict TypeScript. No `any`, and no disabled type or lint checks.
 - Add or update tests next to the code you change (`*.test.ts` / `*.test.tsx`). Unit tests mock `fetch` and must never hit the real Banco Central API.
-- Keep the 300-second `revalidate` literal in `app/api/indicadores/route.ts` equal to `REVALIDATE_SECONDS` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
-- Keep the history route (`app/api/indicadores/[codigo]/[anio]/route.ts`) dynamic, without `force-static` or `revalidate`. Its Banco Central calls are cached by the `fetch` Data Cache; its 200 responses send `Cache-Control: public, s-maxage=300, stale-while-revalidate=300`, and its 400 and 502 responses send `no-store`.
+- Keep the caching policy (decision D4). Each Banco Central series is cached with `unstable_cache` in `getSerieHistorica` (`lib/bcentral-client.ts`): 1 hour for daily series (`frecuencia: 'diaria'`, codes ending in `.D`), 6 hours for monthly ones (`'mensual'`, `.M`) and 7 days when `lastdate` is in a closed year. The `fetch` itself uses `cache: 'no-store'`, because the Banco Central sends errors with HTTP 200 and the `fetch` Data Cache would keep them for the whole TTL; `unstable_cache` only stores results that passed validation, so an error is never cached. `use cache` was not chosen because it requires enabling `cacheComponents` for the whole app.
+- Keep both API routes dynamic, without `force-static` or `revalidate`. Their 200 responses send `Cache-Control: public, s-maxage=<ttl>, stale-while-revalidate=<ttl>` (1 hour for the snapshot; the series TTL for the history) and their 400 and 502 responses send `no-store`.
+- Accept the data age that `stale-while-revalidate` allows (decision, December 2026). With `stale-while-revalidate` equal to the TTL, the CDN may serve a response up to about twice the TTL old (about 2 hours for the snapshot and the daily series) while it revalidates in the background, and `unstable_cache` also serves a stale entry while it refreshes it. This is accepted: do not shorten `stale-while-revalidate` to enforce a strict 1-hour limit without asking.
+- Keep `export const revalidate = 3600` in `app/page.tsx` equal to `TTL_SERIE_DIARIA` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
+- Keep the inline script `SCRIPT_AVISO_EXTENSION` (`lib/aviso-extension.ts`, rendered at the start of `<body>` in `app/layout.tsx`): it hides the closed extension banner before the first paint. If a Content-Security-Policy is ever added, this script needs a nonce or a hash, or it will be blocked and the closed banner will flash again.
+- Before opening a pull request that touches `app/api/**`, `types/indicador.ts`, `lib/bcentral-client.ts`, `lib/indicadores-snapshot.ts` or a `*.contract.test.ts`, run the `contract-guardian` subagent on the diff (`git diff main...HEAD`) and resolve or report any risk it finds. Claude Code users can run `/verify` for the five commands above.
 - Follow the existing conventions:
   - Domain identifiers and UI text are in Spanish (`indicador`, `anio`, `favoritos`).
   - Imports use the `@/` alias.
   - Formatting follows Prettier: single quotes, 100 columns.
 - Write commit messages and pull requests in English.
+- Follow the workflow in [CONTRIBUTING.md](CONTRIBUTING.md): one Linear issue, one branch, one pull request, the five checks green, squash merge.
 
 ## Ask first
 
 - Anything that touches the API contract above.
 - Adding, removing or upgrading dependencies.
 - Changing environment variables or `.env.example`.
-- Changing the caching setup (`revalidate`, `dynamic`, the `fetch` options in `lib/bcentral-client.ts`).
+- Changing the caching setup (the TTLs, `unstable_cache`, `revalidate`, `dynamic`, `Cache-Control`, the `fetch` options in `lib/bcentral-client.ts`).
 - Changing a Banco Central series code in `lib/bcentral-client.ts`.
 
 ## Never
@@ -81,7 +82,7 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
 
 ## Banco Central API quirks
 
-`lib/bcentral-client.ts` already handles these. Don't undo them:
+`lib/bcentral-client.ts` already handles these. Don't undo them. [docs/banco-central.md](docs/banco-central.md) has the series table and the details:
 
 - The body is ISO-8859-1. Decode `arrayBuffer()` with `TextDecoder('iso-8859-1')`, because `response.json()` would corrupt accents.
 - Errors come with HTTP 200 and a non-zero `Codigo` in the body.
@@ -102,18 +103,23 @@ app/
 components/                         DashboardHome, IndicatorCard, HistoryChart, Converter, ExtensionBanner and UI primitives
 hooks/                              useIndicadores, useIndicadorHistory, useFavoritos, useAvisoExtension
 lib/
+  aviso-extension.ts                Extension banner storage key and its pre-paint inline script
   bcentral-client.ts                Banco Central client and series codes
   indicadores-snapshot.ts           Snapshot builder with the in-memory per-indicator fallback
-  format.ts                         CLP, percentage and date formatting (es-CL)
+  format.ts                         CLP, US dollar, percentage and date formatting (es-CL)
+  local-storage-store.ts            Shared localStorage store for useSyncExternalStore (favorites, banner)
 types/indicador.ts                  Indicator codes and API types
 proxy.ts                            Returns 404 for /dev/ui in production
+CONTRIBUTING.md                     How to contribute: Linear issue, branch, pull request, checks, squash merge
 .nvmrc                              Node.js 24, used by CI and matching engines.node (24.x) and Vercel
 next.config.ts                      Security headers for every route; no x-powered-by
 e2e/                                Playwright tests; mocks.ts mocks /api/indicadores* in the browser
 public/                             Favicons and privacy.html (privacy policy for the Chrome extension)
-docs/                               Internal documentation (Spanish, partly outdated)
+docs/                               Internal documentation (English): architecture.md, api.md, banco-central.md,
+                                    decisions.md, and images/ (the README screenshot)
 .github/workflows/ci.yml            CI on pull requests and pushes to main: Lint, Type check, Unit tests, E2E tests, Build
 .github/dependabot.yml              Weekly npm and GitHub Actions updates; minor and patch grouped, next with eslint-config-next
 .github/pull_request_template.md    PR template: summary, Linear issue, checks, API contract impact
 .husky/pre-commit                   Runs lint-staged (ESLint and Prettier)
+.claude/                            Claude Code: shared permissions (settings.json), /verify command, contract-guardian subagent
 ```

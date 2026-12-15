@@ -9,6 +9,12 @@ export const metadata: Metadata = {
   description: 'Vista general de los indicadores economicos de Chile en tiempo real.',
 };
 
+// Literal estatico (Next no acepta una constante importada aqui): debe
+// coincidir con TTL_SERIE_DIARIA en lib/bcentral-client.ts. Sin un valor
+// explicito, la home heredaba la ventana de los fetch del build y, construida
+// sin acceso al Banco Central, quedaba con s-maxage de un anio.
+export const revalidate = 3600;
+
 export default async function Home() {
   const snapshotInicial = await obtenerSnapshot();
 

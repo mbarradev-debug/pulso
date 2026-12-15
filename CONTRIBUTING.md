@@ -1,99 +1,47 @@
-# Guía de Contribución — Pulso
+# Contributing to Pulso
 
-¡Gracias por tu interés en contribuir a **Pulso**! Este documento proporciona las directrices e instrucciones necesarias para configurar tu entorno de desarrollo, ejecutar pruebas, seguir el estilo de código del proyecto y enviar tus cambios mediante Pull Requests.
+Thanks for your interest in Pulso. This guide describes how changes are made. For what the project is and how to run it, start with the [README](README.md).
 
----
+## Prerequisites
 
-## 🚀 Requisitos Previos
+- Node.js 24 and npm. The version is pinned in `.nvmrc`, so with nvm run `nvm use`.
+- Banco Central API credentials, to see real data locally. See [Getting Banco Central credentials](README.md#getting-banco-central-credentials). Tests do not need them.
 
-- **Node.js**: `v26.0.0` o superior.
-- **npm**: Administrador de paquetes por defecto.
-- **Git**: Sistema de control de versiones.
+## Setup
 
----
+Follow [Running locally](README.md#running-locally): `npm ci`, copy `.env.example` to `.env.local` and fill it in, then `npm run dev`. Never commit `.env.local` or any file with real credentials.
 
-## 🛠️ Configuración del Entorno Local
+## Workflow
 
-1. **Clonar el repositorio**:
+1. **Start from a Linear issue.** Every change has an issue in the Pulso project in Linear. Create the branch from the issue, using the name Linear suggests (for example `user/dbo-123-short-title`), from an up-to-date `main`.
+2. **Commit in English.** Use `<type>(dbo-123): <title>`, where the type is `feat`, `fix`, `refactor`, `docs`, `test` or `chore`. One issue, one branch, one pull request.
+3. **Open a pull request to `main`.** Fill in the template, including the issue (`Closes DBO-123`) and the API contract impact.
+4. **Wait for the checks.** `main` is protected: it only accepts pull requests, and these five CI checks must pass: Lint, Type check, Unit tests, E2E tests and Build. Vercel also deploys a preview of each pull request.
+5. **Squash merge.** It is the only merge method allowed. The branch is deleted automatically, and `main` deploys to production on Vercel.
 
-   ```bash
-   git clone https://github.com/mbarradev-debug/pulso.git
-   cd pulso
-   ```
+## Before opening a pull request
 
-2. **Instalar dependencias**:
+Run the same checks as CI, in this order:
 
-   ```bash
-   npm install
-   ```
+```bash
+npm run lint
+npx tsc --noEmit
+npm run test
+npm run test:e2e   # first run needs `npx playwright install chromium`
+npm run build
+```
 
-3. **Configurar variables de entorno**:
-   Copia el archivo de plantilla `.env.example` a `.env.local`:
+With Claude Code, `/verify` runs all five. Add or update tests next to the code you change (`*.test.ts` or `*.test.tsx`). Unit tests mock `fetch` and never call the Banco Central.
 
-   ```bash
-   cp .env.example .env.local
-   ```
+## The API contract
 
-   Abre `.env.local` y completa las credenciales de la API SI3 del Banco Central de Chile (`BCENTRAL_USER` y `BCENTRAL_PASS`). Si no posees una cuenta, puedes registrarte gratuitamente en [si3.bcentral.cl](https://si3.bcentral.cl).
+`GET /api/indicadores` and `GET /api/indicadores/{codigo}/{anio}` are consumed by other apps, including a Chrome extension, so their contract is frozen. Do not change routes, parameters, status codes or JSON fields without the owner's approval first. The contract is described in [docs/api.md](docs/api.md), and the rules are in [AGENTS.md](AGENTS.md#the-api-contract-is-frozen).
 
-4. **Iniciar el servidor de desarrollo**:
-   ```bash
-   npm run dev
-   ```
-   Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
+## Git hooks
 
----
+A Husky pre-commit hook runs lint-staged: ESLint and Prettier on staged code, and Prettier on staged JSON, CSS and Markdown. If it reports an error, fix it and commit again. To format everything, run `npm run format`.
 
-## 🧪 Verificación y Pruebas
+## More documentation
 
-Antes de subir tus cambios, asegúrate de que todos los linters, formateadores y suites de pruebas pasen exitosamente:
-
-| Comando                | Descripción                                                 |
-| ---------------------- | ----------------------------------------------------------- |
-| `npm run lint`         | Ejecuta ESLint para validar reglas de código                |
-| `npm run format`       | Aplica Prettier en todo el proyecto                         |
-| `npm run format:check` | Verifica que los archivos sigan el formato esperado         |
-| `npm run test`         | Corre los tests unitarios y de componentes con Vitest       |
-| `npm run test:e2e`     | Corre los tests End-to-End con Playwright                   |
-| `npm run build`        | Valida que la compilación de producción compile sin errores |
-
----
-
-## ⚓ Git Hooks y Commits
-
-Este proyecto utiliza **Husky** y **lint-staged** para verificar automáticamente los archivos en staging antes de crear un commit.
-
-- Al ejecutar `git commit`, Husky correrá automáticamente ESLint y Prettier sobre los archivos modificados.
-- Si se detectan errores, corrige los fallos antes de reintentar el commit.
-
----
-
-## 🔄 Flujo de Trabajo para Pull Requests (PRs)
-
-1. **Crear una rama funcional**:
-
-   ```bash
-   git checkout -b feature/nombre-de-tu-mejora
-   ```
-
-2. **Realizar commits claros e informativos**:
-   - Agrupa cambios lógicos en commits independientes.
-   - Escribe mensajes de commit descriptivos en presente indicativo.
-
-3. **Integración Continua (CI)**:
-   Cada PR hacia `main` activará automáticamente los workflows de GitHub Actions (`.github/workflows/ci.yml`), verificando:
-   - Linting y verificación de formato.
-   - Comprobación de tipos de TypeScript.
-   - Pruebas unitarias en Vitest.
-   - Pruebas E2E en Playwright.
-   - Build de producción Next.js.
-
----
-
-## 📚 Documentación Interna
-
-Para comprender a fondo la arquitectura, el modelo de datos, la resiliencia ante fallos del Banco Central y los patrones utilizados, consulta el índice de documentación en:
-
-- [`docs/INDEX.md`](docs/INDEX.md)
-- [`docs/architecture.md`](docs/architecture.md)
-- [`AGENTS.md`](AGENTS.md)
+- [AGENTS.md](AGENTS.md): conventions and the rules for what needs approval first. They apply to people as well as AI agents.
+- [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md), [docs/banco-central.md](docs/banco-central.md) and [docs/decisions.md](docs/decisions.md).

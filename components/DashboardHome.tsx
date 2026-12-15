@@ -1,10 +1,11 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Converter } from '@/components/Converter';
 import { ExtensionBanner } from '@/components/ExtensionBanner';
-import { HistoryChart } from '@/components/HistoryChart';
+import { HistoryChartPlaceholder } from '@/components/HistoryChartPlaceholder';
 import { IndicatorCard } from '@/components/IndicatorCard';
 import { Skeleton } from '@/components/Skeleton';
 import { Spinner } from '@/components/Spinner';
@@ -12,6 +13,15 @@ import { useFavoritos } from '@/hooks/useFavoritos';
 import { useIndicadores } from '@/hooks/useIndicadores';
 import { formatFecha } from '@/lib/format';
 import { INDICADOR_CODIGOS, type IndicadorCodigo } from '@/types/indicador';
+
+// Chart.js y react-chartjs-2 son cerca de un cuarto del JS de la home y el
+// grafico esta bajo las tarjetas: se descargan despues de la hidratacion, en
+// un chunk aparte (ChartJS.register vive en HistoryChart.tsx y viaja con el).
+// `ssr: false` porque el grafico dibuja en un canvas y no aporta al HTML.
+const HistoryChart = dynamic(
+  () => import('@/components/HistoryChart').then((m) => m.HistoryChart),
+  { ssr: false, loading: () => <HistoryChartPlaceholder /> },
+);
 
 export function DashboardHome() {
   const { data, isLoading, isValidating, error } = useIndicadores();

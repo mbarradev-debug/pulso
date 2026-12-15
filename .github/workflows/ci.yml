@@ -74,5 +74,12 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           cache: npm
+      # Vercel installs with `npm install`, which re-resolves peer dependencies
+      # and fails with ERESOLVE on a conflict. `npm ci` installs straight from
+      # the lockfile and does not, so a conflict could pass CI and still break
+      # the Vercel deploy. This dry run resolves the tree like Vercel, writing
+      # nothing.
+      - name: Check dependency resolution (like Vercel)
+        run: npm install --dry-run --ignore-scripts --no-audit --no-fund
       - run: npm ci
       - run: npm run build

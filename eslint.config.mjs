@@ -7,6 +7,10 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   prettierConfig,
+  {
+    // Sin aserciones `!`: comprobar el valor de verdad (ver IndicatorCard).
+    rules: { '@typescript-eslint/no-non-null-assertion': 'error' },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

@@ -8,11 +8,26 @@ import { INDICADOR_CODIGOS, type IndicadorCodigo } from '@/types/indicador';
 
 type Direccion = 'clpAIndicador' | 'indicadorAClp';
 
+// El conversor trabaja en pesos: solo ofrece indicadores en pesos o en
+// porcentaje (estos se muestran sin convertir). Hoy esto deja fuera la libra
+// de cobre, que esta en dolares. Un indicador que no llego en el snapshot se
+// sigue ofreciendo, como antes: su unidad no se conoce.
+const UNIDADES_CONVERTIBLES = new Set(['Pesos', 'Porcentaje']);
+
 export function Converter() {
   const { data, isLoading, error } = useIndicadores();
   const [codigo, setCodigo] = useState<IndicadorCodigo>('uf');
   const [direccion, setDireccion] = useState<Direccion>('clpAIndicador');
   const [montoTexto, setMontoTexto] = useState('100000');
+
+  const codigosConvertibles = useMemo(
+    () =>
+      INDICADOR_CODIGOS.filter((c) => {
+        const unidad = data?.[c]?.unidad_medida;
+        return unidad === undefined || UNIDADES_CONVERTIBLES.has(unidad);
+      }),
+    [data],
+  );
 
   const indicador = data?.[codigo];
   const esPorcentaje = indicador?.unidad_medida === 'Porcentaje';
@@ -82,7 +97,7 @@ export function Converter() {
             onChange={(e) => setCodigo(e.target.value as IndicadorCodigo)}
             className="min-h-11 w-full rounded border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
           >
-            {INDICADOR_CODIGOS.map((c) => (
+            {codigosConvertibles.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

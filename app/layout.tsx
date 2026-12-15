@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { Fira_Code, Fira_Sans } from 'next/font/google';
+import { SCRIPT_AVISO_EXTENSION } from '@/lib/aviso-extension';
 import './globals.css';
 
 const firaSans = Fira_Sans({
@@ -59,8 +60,14 @@ export default function RootLayout({
       lang="es"
       className={`dark ${firaSans.variable} ${firaCode.variable} h-full antialiased`}
       style={{ colorScheme: 'dark' }}
+      // SCRIPT_AVISO_EXTENSION puede agregar un atributo a <html> antes de
+      // hidratar; esto solo silencia esa diferencia en este elemento.
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        {/* Debe ir antes del contenido: oculta el aviso de la extension antes
+            del primer pintado si ya estaba cerrado (lib/aviso-extension.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_AVISO_EXTENSION }} />
         {children}
         <Analytics />
       </body>

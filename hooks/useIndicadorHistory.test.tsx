@@ -101,4 +101,21 @@ describe('useIndicadorHistory', () => {
     expect(result.current.data).toBeUndefined();
     expect(result.current.error).toBeInstanceOf(Error);
   });
+
+  it('con un ancla del 1 de enero (medianoche UTC) pide ese anio, no el anterior', async () => {
+    vi.mocked(fetch).mockImplementation(async () =>
+      respuestaSerie('uf', 'UF', '2026-01-01T00:00:00.000Z', 1),
+    );
+
+    const ancla = new Date('2026-01-01T00:00:00.000Z');
+    const { result } = renderHook(() => useIndicadorHistory('uf', ancla), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const urls = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(urls).toEqual([
+      '/api/indicadores/uf/2026',
+      '/api/indicadores/uf/2025',
+      '/api/indicadores/uf/2024',
+    ]);
+  });
 });
