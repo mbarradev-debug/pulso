@@ -2,13 +2,9 @@
 
 Instructions for AI coding agents working on Pulso.
 
-<!-- BEGIN:nextjs-agent-rules -->
-
 ## Next.js version
 
 This version of Next.js has breaking changes: APIs, conventions and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code, and heed deprecation notices.
-
-<!-- END:nextjs-agent-rules -->
 
 ## Context
 
