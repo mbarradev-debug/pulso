@@ -178,7 +178,7 @@ Unit tests mock `fetch`, so they never call the Banco Central. The end-to-end te
 
 ## CI and deployment
 
-Every pull request to `main` and every push to `main` runs GitHub Actions with five jobs: Lint, Type check, Unit tests, E2E tests and Build. The badge at the top shows the status of `main`.
+Every pull request to `main` and every push to `main` runs GitHub Actions with five jobs: Lint, Type check, Unit tests, E2E tests and Build. Build first resolves the dependencies with `npm install --dry-run`, as Vercel does, so a peer dependency conflict fails CI instead of only the Vercel deploy. The badge at the top shows the status of `main`.
 
 A daily Smoke workflow (`.github/workflows/smoke.yml`) sends three read-only GET requests to production and checks the status, `Content-Type` and JSON shape of both endpoints. You can run it from the Actions tab (Smoke → Run workflow) or locally with `node scripts/smoke.mjs` (set `BASE_URL` to point it elsewhere).
 
