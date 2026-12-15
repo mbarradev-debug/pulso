@@ -13,6 +13,14 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // By default `next dev` appends managed blocks (agent rules and upgrade
+  // reminders) to AGENTS.md, leaving it modified in git. AGENTS.md is written by
+  // hand and already points agents at node_modules/next/dist/docs/, so both are
+  // turned off. With them off, `next dev` also removes any block it wrote before.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },
