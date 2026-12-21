@@ -5,9 +5,49 @@ Pulso exposes public, read-only JSON endpoints. Other apps depend on them, inclu
 - Routes, methods, parameters and status codes do not change.
 - JSON field names, types and meaning do not change.
 
-The README has a short summary of the API. This document is the reference. The types live in `types/indicador.ts`, and the contract tests (`app/api/indicadores/**/*.contract.test.ts`) pin them.
+The README has a short summary of the API. This document is the reference. The types live in `types/indicador.ts` (and `types/uf.ts` for `/api/uf/proximos`), and the contract tests (`app/api/indicadores/**/*.contract.test.ts`) pin the two frozen endpoints: they fail if a field is renamed, added or removed, or if a status code or the error body changes.
 
 Base URL: `https://pulso-cyan-zeta.vercel.app`
+
+## Change policy
+
+- An incompatible change (renaming or removing a field, changing a type, a status code or the meaning of a value, such as what `fecha` means) never goes into an existing endpoint. It goes into a new endpoint or a new version, and the old one keeps working.
+- A new endpoint is added next to the existing ones, as `/api/uf/proximos` was. Once documented here, it follows the same rule.
+- Changes that affect the Chrome extension are coordinated with it before they ship.
+- Things clients must not rely on: the text of `error`, the order of keys, and the exact `fecha` at the top level of the snapshot.
+
+## Dates
+
+Every `fecha` inside an `Indicador` or a `serie` is a calendar day sent as midnight UTC (`2026-12-11T00:00:00.000Z`). It is not an instant: format it in UTC, or in Chile it shows the previous day. What that day means depends on the cadence of the series:
+
+| Cadence | Codes                                              | `fecha` is                                                                                                      |
+| ------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Daily   | `uf`, `ivp`, `dolar`, `euro`, `tpm`, `libra_cobre` | The day the value applies to. Days without publication (weekends, holidays) are absent.                         |
+| Monthly | `ipc`, `utm`, `imacec`, `tasa_desempleo`           | The 1st of the month the value refers to: `ipc` dated `2026-11-01` is November's change, published in December. |
+
+### Why the UF can come dated tomorrow
+
+The UF is published in advance, in monthly tables that run from the 10th to the 9th of the next month (see `/api/uf/proximos`). The snapshot takes the latest value up to **today in UTC**, and the history of the current year ends **today in UTC**. Chile is 3 hours behind UTC in summer (4 in winter), so from 21:00 (20:00 in winter) until midnight in Chile, "today in UTC" is already tomorrow, and the snapshot serves tomorrow's UF, which is already official. For example, on 11 December 2026 at night the snapshot returned `uf.fecha` `2026-12-12T00:00:00Z`. During the rest of the day it is today's UF.
+
+This is a time zone bug, not a design choice: "today" should be the day in Chile. Fixing it changes what the snapshot returns between 21:00 and midnight, which is a contract change, so it waits for an explicit decision (Linear DBO-1415). Until then, clients should read `fecha` and not assume the snapshot's UF is today's; to get the UF of a given day, pick the item with that `fecha` from the history or from `/api/uf/proximos`.
+
+## Units
+
+`unidad_medida` takes exactly these values, without accents:
+
+| Value        | Codes                                    |
+| ------------ | ---------------------------------------- |
+| `Pesos`      | `uf`, `ivp`, `dolar`, `euro`, `utm`      |
+| `Porcentaje` | `ipc`, `imacec`, `tpm`, `tasa_desempleo` |
+| `Dolar`      | `libra_cobre` (US dollars per pound)     |
+
+`nombre` values also have no accents in some cases (`Dolar observado`, `Indice de valor promedio (IVP)`). They come from Pulso, not from the Banco Central, and do not change.
+
+## Missing data
+
+- An indicator that cannot be loaded is **left out** of the snapshot: its key is missing. It is never `null` and never a placeholder such as `"N/D"`.
+- Only observations the Banco Central marks `OK` are served, so a day or month without data is absent from a `serie`, not present with an empty value.
+- `valor` is a JSON number. Pulso converts the Banco Central's text with `Number()` and does not check the result, so a non-numeric value marked `OK` would arrive as `null` (`NaN` in JSON). This has not been seen, but a client should still check that `valor` is a finite number before showing it.
 
 ## `GET /api/indicadores`
 
@@ -99,7 +139,7 @@ Body: `SerieHistorica`.
 - `serie` is `{ fecha, valor }[]`, in the order the Banco Central returns it, which is by ascending date.
 - `fecha` is a calendar day sent as midnight UTC. Format it in UTC, or it shows the previous day in Chile.
 - Only observations the Banco Central marks `OK` are included; days without data are left out.
-- For the current year, the series ends today. The Banco Central may repeat the last published value for later days with status `OK`.
+- For the current year, the series ends today in UTC, which from 21:00 in Chile (20:00 in winter) is already tomorrow: see [Dates](#dates). The Banco Central may repeat the last published value for later days with status `OK`.
 - The series can be empty (`"serie": []`).
 
 ### 400
