@@ -1,6 +1,6 @@
 # API
 
-Pulso exposes two public, read-only JSON endpoints. Other apps depend on them, including the Pulso UF y Dólar Chrome extension, so **the contract is frozen**:
+Pulso exposes public, read-only JSON endpoints. Other apps depend on them, including the Pulso UF y Dólar Chrome extension. The contract of `GET /api/indicadores` and `GET /api/indicadores/{codigo}/{anio}` **is frozen**:
 
 - Routes, methods, parameters and status codes do not change.
 - JSON field names, types and meaning do not change.
@@ -124,6 +124,45 @@ The Banco Central request failed (timeout, network error, an error `Codigo`, an 
 { "error": "No se pudo obtener el indicador desde el Banco Central" }
 ```
 
+## `GET /api/uf/proximos`
+
+The UF values the Banco Central has already published for the days after today. It is a separate endpoint so that the frozen ones above do not change.
+
+The UF is set in advance: every 9th, the Banco Central publishes the daily values from the 10th of that month to the 9th of the next one. So, counting days in Chile (`America/Santiago`):
+
+- From the 10th to the end of the month, the series runs from tomorrow to the 9th of the next month.
+- From the 1st to the 8th, it runs from tomorrow to the 9th of the current month.
+- On the 9th, the series is empty. The new values can appear during that day, and Pulso waits until the 10th to include them.
+
+Pulso never goes past that cap, because past its last publication the Banco Central may repeat the last value with status `OK`. It does not project the UF beyond what is published.
+
+### 200
+
+Body: `UfProximos` (`types/uf.ts`).
+
+```json
+{
+  "serie": [
+    { "fecha": "2026-12-21T00:00:00.000Z", "valor": 41560.12 },
+    { "fecha": "2026-12-22T00:00:00.000Z", "valor": 41564.83 }
+  ]
+}
+```
+
+The values are illustrative.
+
+- `serie` is `{ fecha, valor }[]` in ascending date order, with the same meaning as in the history endpoint: `fecha` is a calendar day sent as midnight UTC, `valor` is in pesos.
+- The series can be empty (`"serie": []`), every 9th and whenever the Banco Central has not published a day yet.
+- With caching, a response can be up to about 2 hours old, so right after midnight its first item can be today.
+
+### 502
+
+The Banco Central request failed. The message is generic; details go only to the server log.
+
+```json
+{ "error": "No se pudo obtener la UF desde el Banco Central" }
+```
+
 ## Errors
 
 - Every error body is `{ "error": string }` with `Content-Type: application/json`.
@@ -134,6 +173,7 @@ The Banco Central request failed (timeout, network error, an error `Codigo`, an 
 | Response       | `Cache-Control`                                                                                                                                            |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Snapshot, 200  | `public, s-maxage=3600, stale-while-revalidate=3600`                                                                                                       |
+| UF ahead, 200  | `public, s-maxage=3600, stale-while-revalidate=3600`                                                                                                       |
 | History, 200   | `public, s-maxage=<ttl>, stale-while-revalidate=<ttl>`: 3,600 (daily series, current year), 21,600 (monthly series, current year) or 604,800 (closed year) |
 | Any 400 or 502 | `no-store`                                                                                                                                                 |
 

@@ -28,6 +28,8 @@ Other apps, including a Chrome extension, consume these two endpoints. **Do not 
 
 The types live in `types/indicador.ts`. Changing them changes the contract.
 
+`GET /api/uf/proximos` (200, 502; body `UfProximos` in `types/uf.ts`: `{ serie: { fecha, valor }[] }`) is newer and not part of the frozen table, but other apps may consume it too: do not break it, and add rather than change. It caps the series at the 9th rule in `lib/uf-proximos.ts` so the Banco Central's padding is never served as published values.
+
 The contract tests (`*.contract.test.ts`, with their fixtures in `app/api/indicadores/_contract/`) pin it down. They mock only the global `fetch`. Modify them only with explicit approval: every other change must pass them as they are.
 
 ## Commands
@@ -52,7 +54,7 @@ Other scripts: `npm run dev`, `npm run format`, `npm run format:check`, `npm run
 - Keep strict TypeScript. No `any`, and no disabled type or lint checks.
 - Add or update tests next to the code you change (`*.test.ts` / `*.test.tsx`). Unit tests mock `fetch` and must never hit the real Banco Central API.
 - Keep the caching policy (decision D4). Each Banco Central series is cached with `unstable_cache` in `getSerieHistorica` (`lib/bcentral-client.ts`): 1 hour for daily series (`frecuencia: 'diaria'`, codes ending in `.D`), 6 hours for monthly ones (`'mensual'`, `.M`) and 7 days when `lastdate` is in a closed year. The `fetch` itself uses `cache: 'no-store'`, because the Banco Central sends errors with HTTP 200 and the `fetch` Data Cache would keep them for the whole TTL; `unstable_cache` only stores results that passed validation, so an error is never cached. `use cache` was not chosen because it requires enabling `cacheComponents` for the whole app.
-- Keep both API routes dynamic, without `force-static` or `revalidate`. Their 200 responses send `Cache-Control: public, s-maxage=<ttl>, stale-while-revalidate=<ttl>` (1 hour for the snapshot; the series TTL for the history) and their 400 and 502 responses send `no-store`.
+- Keep the API routes dynamic, without `force-static` or `revalidate`. Their 200 responses send `Cache-Control: public, s-maxage=<ttl>, stale-while-revalidate=<ttl>` (1 hour for the snapshot and the UF ahead; the series TTL for the history) and their 400 and 502 responses send `no-store`.
 - Accept the data age that `stale-while-revalidate` allows (decision, December 2026). With `stale-while-revalidate` equal to the TTL, the CDN may serve a response up to about twice the TTL old (about 2 hours for the snapshot and the daily series) while it revalidates in the background, and `unstable_cache` also serves a stale entry while it refreshes it. This is accepted: do not shorten `stale-while-revalidate` to enforce a strict 1-hour limit without asking.
 - Keep `export const revalidate = 3600` in `app/page.tsx` equal to `TTL_SERIE_DIARIA` in `lib/bcentral-client.ts`. Next.js needs a static literal there, so they are synced by hand.
 - Keep the inline script `SCRIPT_AVISO_EXTENSION` (`lib/aviso-extension.ts`, rendered at the start of `<body>` in `app/layout.tsx`): it hides the closed extension banner before the first paint. If a Content-Security-Policy is ever added, this script needs a nonce or a hash, or it will be blocked and the closed banner will flash again.
@@ -98,6 +100,7 @@ app/
   layout.tsx                        Fonts, metadata, Vercel Analytics
   api/indicadores/route.ts          GET snapshot of the 10 indicators
   api/indicadores/[codigo]/[anio]/  GET one indicator's series for one year
+  api/uf/proximos/                  GET the UF values already published after today
   dev/ui/                           Component showcase, 404 in production
   error.tsx, loading.tsx, not-found.tsx, opengraph-image.tsx, robots.ts, sitemap.ts
 components/                         DashboardHome, IndicatorCard, HistoryChart, Converter, ExtensionBanner and UI primitives
@@ -106,9 +109,11 @@ lib/
   aviso-extension.ts                Extension banner storage key and its pre-paint inline script
   bcentral-client.ts                Banco Central client and series codes
   indicadores-snapshot.ts           Snapshot builder with the in-memory per-indicator fallback
+  uf-proximos.ts                    Published-UF window (the 9th rule, Chile time) for /api/uf/proximos
   format.ts                         CLP, US dollar, percentage and date formatting (es-CL)
   local-storage-store.ts            Shared localStorage store for useSyncExternalStore (favorites, banner)
 types/indicador.ts                  Indicator codes and API types
+types/uf.ts                         UfProximos, the body of /api/uf/proximos
 proxy.ts                            Returns 404 for /dev/ui in production
 CONTRIBUTING.md                     How to contribute: Linear issue, branch, pull request, checks, squash merge
 .nvmrc                              Node.js 24, used by CI and matching engines.node (24.x) and Vercel
