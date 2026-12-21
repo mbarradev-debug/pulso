@@ -30,6 +30,8 @@ The types live in `types/indicador.ts`. Changing them changes the contract. [doc
 
 `GET /api/uf/proximos` (200, 502; body `UfProximos` in `types/uf.ts`: `{ serie: { fecha, valor }[] }`) is newer and not part of the frozen table, but other apps may consume it too: do not break it, and add rather than change. `lib/uf-proximos.ts` only serves the new monthly table (10th to 9th) once the Banco Central's data shows it (the 10th differs from the 9th), so its padding is never served as published values.
 
+`GET /api/uf/proximos` (200, 502; body `UfProximos` in `types/uf.ts`: `{ serie: { fecha, valor }[] }`) is newer and not part of the frozen table, but other apps may consume it too: do not break it, and add rather than change. `lib/uf-proximos.ts` only serves the new monthly table (10th to 9th) once the Banco Central's data shows it (the 10th differs from the 9th), so its padding is never served as published values.
+
 The contract tests (`*.contract.test.ts`, with their fixtures in `app/api/indicadores/_contract/`) pin it down. They mock only the global `fetch`. Modify them only with explicit approval: every other change must pass them as they are.
 
 ## Commands
