@@ -25,11 +25,11 @@ Every `fecha` inside an `Indicador` or a `serie` is a calendar day sent as midni
 | Daily   | `uf`, `ivp`, `dolar`, `euro`, `tpm`, `libra_cobre` | The day the value applies to. Days without publication (weekends, holidays) are absent.                         |
 | Monthly | `ipc`, `utm`, `imacec`, `tasa_desempleo`           | The 1st of the month the value refers to: `ipc` dated `2026-11-01` is November's change, published in December. |
 
-### Why the UF can come dated tomorrow
+### "Today" is the day in Chile
 
-The UF is published in advance, in monthly tables that run from the 10th to the 9th of the next month (see `/api/uf/proximos`). The snapshot takes the latest value up to **today in UTC**, and the history of the current year ends **today in UTC**. Chile is 3 hours behind UTC in summer (4 in winter), so from 21:00 (20:00 in winter) until midnight in Chile, "today in UTC" is already tomorrow, and the snapshot serves tomorrow's UF, which is already official. For example, on 11 December 2026 at night the snapshot returned `uf.fecha` `2026-12-12T00:00:00Z`. During the rest of the day it is today's UF.
+The snapshot takes each indicator's latest value up to **today in Chile** (`America/Santiago`), and the history of the current year ends **today in Chile**. The current year used to validate `anio` is also the year in Chile.
 
-This is a time zone bug, not a design choice: "today" should be the day in Chile. Fixing it changes what the snapshot returns between 21:00 and midnight, which is a contract change, so it waits for an explicit decision (Linear DBO-1415). Until then, clients should read `fecha` and not assume the snapshot's UF is today's; to get the UF of a given day, pick the item with that `fecha` from the history or from `/api/uf/proximos`.
+This matters for the UF, which is published in advance, in monthly tables that run from the 10th to the 9th of the next month (see `/api/uf/proximos`). Until December 2026 the API cut at today in UTC, so from 21:00 (20:00 in winter) until midnight in Chile it served tomorrow's UF as the snapshot's latest value: on 11 December 2026 at night, `uf.fecha` was `2026-12-12T00:00:00Z`. That time zone bug was fixed in DBO-1415: the snapshot's UF is now today's UF at any hour. To get the UF of a future day, use `/api/uf/proximos`.
 
 ## Units
 
@@ -139,7 +139,7 @@ Body: `SerieHistorica`.
 - `serie` is `{ fecha, valor }[]`, in the order the Banco Central returns it, which is by ascending date.
 - `fecha` is a calendar day sent as midnight UTC. Format it in UTC, or it shows the previous day in Chile.
 - Only observations the Banco Central marks `OK` are included; days without data are left out.
-- For the current year, the series ends today in UTC, which from 21:00 in Chile (20:00 in winter) is already tomorrow: see [Dates](#dates). The Banco Central may repeat the last published value for later days with status `OK`.
+- For the current year, the series ends today in Chile: see [Dates](#dates). On 31 December from 21:00 to midnight in Chile, when it is already 1 January in UTC, the next year is still invalid (`400`). The Banco Central may repeat the last published value for later days with status `OK`.
 - The series can be empty (`"serie": []`).
 
 ### 400
