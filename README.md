@@ -41,7 +41,7 @@ The Banco Central series code behind each indicator is in `lib/bcentral-client.t
 
 ## API
 
-Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
+The endpoints are public, read-only and return JSON. [docs/api.md](docs/api.md) is the full contract, including what each `fecha` means and the change policy. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
 
 ### `GET /api/indicadores`
 
@@ -104,6 +104,57 @@ curl https://pulso-cyan-zeta.vercel.app/api/indicadores/dolar/2025
 - `200`: the series. Days without data are left out.
 - `400`: invalid `codigo` or `anio`. Body: `{ "error": "..." }`.
 - `502`: the Banco Central request failed. Body: `{ "error": "..." }`.
+
+### `GET /api/uf/proximos`
+
+The UF values already published for the days after today (Chile time). The Banco Central publishes a new table by the 9th of each month (once the IPC is out), covering the 10th to the 9th of the next month. From the 10th the series reaches the 9th of the next month; from the 1st to the 9th it reaches the 9th of the current month, plus the new table as soon as it is published. It can be empty on the 9th, before that publication.
+
+```bash
+curl https://pulso-cyan-zeta.vercel.app/api/uf/proximos
+```
+
+```json
+{
+  "serie": [
+    { "fecha": "2026-12-21T00:00:00.000Z", "valor": 41560.12 },
+    { "fecha": "2026-12-22T00:00:00.000Z", "valor": 41564.83 }
+  ]
+}
+```
+
+- `200`: the series, which can be empty.
+- `502`: the Banco Central request failed. Body: `{ "error": "..." }`.
+
+### `GET /api/calendario`
+
+Upcoming economic milestones: the Banco Central's monetary policy meetings (`rpm`) and reports (`ipom`), and its financial policy meetings (`rpf`) and reports (`ief`). Each one has its official source. The IPC release dates will be added when the INE publishes its 2027 calendar.
+
+```bash
+curl "https://pulso-cyan-zeta.vercel.app/api/calendario?desde=2027-01-01"
+```
+
+```json
+[
+  {
+    "fecha": "2027-01-26T00:00:00.000Z",
+    "tipo": "rpm",
+    "titulo": "Reunión de Política Monetaria (25 y 26 de enero)",
+    "fuente": "https://www.bcentral.cl/en/web/banco-central/news-and-publications/press/monetary-and-financial-policy-calendar"
+  }
+]
+```
+
+- `desde`: optional `YYYY-MM-DD`; by default, today in Chile.
+- `200`: the milestones on or after `desde`, which can be an empty list.
+- `400`: invalid `desde`. Body: `{ "error": "..." }`.
+
+#### Updating the calendar
+
+The calendar is a data file, `data/calendario-hitos.ts`, updated by hand once a year:
+
+1. The Banco Central publishes the next year's calendar of meetings and reports around September or October ("Calendario de Política Monetaria y Financiera" on bcentral.cl). The INE publishes its release calendar near the end of the year.
+2. Copy each date from the official page, never from a third-party site, and set `fuente` to its URL. For a two-day meeting, `fecha` is the second day.
+3. Update the expected dates in `data/calendario-hitos.test.ts` and run the checks.
 
 ### Extension links and UTM
 
@@ -203,7 +254,7 @@ The app is deployed on Vercel through its Git integration, and `main` is the pro
 Internal documentation, in English, lives in [`docs/`](docs):
 
 - [Architecture](docs/architecture.md): layers, caching, the home page and its components.
-- [API](docs/api.md): the frozen contract in detail, with examples, errors and caching.
+- [API](docs/api.md): the API contract in detail: what `fecha` means for each indicator (and that "today" is the day in Chile), units, missing data, the change policy, examples, errors and caching.
 - [Banco Central](docs/banco-central.md): credentials, series codes and the quirks of its API.
 - [Decisions](docs/decisions.md): what was decided and why.
 

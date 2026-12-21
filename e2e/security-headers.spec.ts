@@ -7,6 +7,8 @@ const RUTAS = [
   '/api/indicadores',
   '/api/indicadores/dolar/2025',
   '/api/indicadores/bitcoin/2025',
+  '/api/uf/proximos',
+  '/api/calendario?desde=2027-01-01',
 ];
 
 const CABECERAS_ESPERADAS: Record<string, string> = {

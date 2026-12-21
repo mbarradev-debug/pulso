@@ -24,7 +24,7 @@ hooks/ (SWR, browser)  →  /api/indicadores*  →  components/
 - `getSerieHistorica(codigo, firstdate, lastdate)`: every `OK` observation in the range, as `{ fecha, valor }` points.
 - `getUltimoValor(codigo)`: the latest observation of the last 120 days, as an `Indicador`.
 - `getTtlSerieHistorica(codigo, lastdate)`: the cache TTL for a query (see below).
-- `fechaISO(date)`: `YYYY-MM-DD` in UTC, the format `firstdate` and `lastdate` need.
+- `fechaISO(date)`: `YYYY-MM-DD` in UTC, the format `firstdate` and `lastdate` need. For "today", use `hoyEnChileISO()` from `lib/fecha-chile.ts` instead: the snapshot window, the current-year history, the `anio` validation and the closed-year TTL all count days and years in Chile (DBO-1415).
 - `BancoCentralApiError`: every failure (missing credentials, timeout after 8 s, network error, invalid JSON, non-zero `Codigo`, no `OK` observation) is thrown as this error, with the series code and, when there is one, the Banco Central `Codigo`.
 
 Each indicator maps to a series code, a display name, a unit (`Pesos`, `Porcentaje` or `Dolar`) and a frequency (`diaria` or `mensual`). The table is in [banco-central.md](banco-central.md).
