@@ -18,6 +18,7 @@ Pulso is for anyone who needs today's UF, dollar or inflation figure without dig
 - Converter between Chilean pesos (CLP) and the indicators measured in pesos. Percentages are shown without conversion, and copper (in US dollars) is not offered.
 - If one indicator fails to load, the others keep working; the server falls back to the last good value it has in memory.
 - A static privacy policy for the Chrome extension at [`/privacy.html`](https://pulso-cyan-zeta.vercel.app/privacy.html).
+- A banner that invites visitors to install the Chrome extension. It is shown only in desktop Chromium browsers (Chrome, Edge, Brave and the like), where the extension can be installed, and stays closed once dismissed. See [Extension links and UTM](#extension-links-and-utm).
 
 The UI is in Spanish.
 
@@ -103,6 +104,17 @@ curl https://pulso-cyan-zeta.vercel.app/api/indicadores/dolar/2025
 - `200`: the series. Days without data are left out.
 - `400`: invalid `codigo` or `anio`. Body: `{ "error": "..." }`.
 - `502`: the Banco Central request failed. Body: `{ "error": "..." }`.
+
+### Extension links and UTM
+
+Pulso and the Chrome extension tag the links between them, so each side can tell how many visits the other one sends:
+
+| Link                                      | Parameters                                                     | Where it is measured                                            |
+| ----------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------- |
+| Pulso's banner → Chrome Web Store listing | `utm_source=pulso&utm_medium=web&utm_campaign=aviso-extension` | Chrome Web Store Developer Dashboard → Analytics, by UTM source |
+| Extension → Pulso                         | `utm_source=extension` (defined in the extension's repository) | Pulso's Vercel Analytics, where the plan shows UTM parameters   |
+
+The banner's link is in `components/ExtensionBanner.tsx`. Keep these values stable: changing them splits the statistics.
 
 ## Stack
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { mockIndicadoresApi } from './mocks';
 
 const STORAGE_KEY = 'pulso.aviso-extension-cerrado';
@@ -76,4 +76,53 @@ test('si el aviso no esta cerrado, se ve desde el HTML y nada se desplaza al hid
 
   expect(yAntes).toBeDefined();
   expect(yDespues).toBe(yAntes);
+});
+
+test('en Chrome de escritorio el enlace del aviso lleva los UTM', async ({ page }) => {
+  await page.goto('/');
+
+  const href = await aviso(page).getAttribute('href');
+  const url = new URL(href ?? '');
+  expect(url.searchParams.get('utm_source')).toBe('pulso');
+  expect(url.searchParams.get('utm_medium')).toBe('web');
+  expect(url.searchParams.get('utm_campaign')).toBe('aviso-extension');
+});
+
+test.describe('en un celular', () => {
+  // Solo lo que emula el dispositivo; defaultBrowserType no se puede cambiar
+  // dentro de un describe.
+  const { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
+  test.use({ userAgent, viewport, deviceScaleFactor, isMobile, hasTouch });
+
+  test('el aviso no se ve ni antes de hidratar', async ({ page }) => {
+    await sinHidratar(page);
+
+    await page.goto('/');
+
+    const contenedor = page.locator('[data-aviso-extension]');
+    await expect(titulo(page)).toBeVisible();
+    await expect(contenedor).toHaveCount(1);
+    await expect(contenedor).toBeHidden();
+  });
+
+  test('el aviso no se renderiza despues de hidratar y no hay errores de hidratacion', async ({
+    page,
+  }) => {
+    const errores: string[] = [];
+    const esDeHidratacion = (texto: string) => /hydrat|Minified React error/i.test(texto);
+    page.on('console', (mensaje) => {
+      if (mensaje.type() === 'error' && esDeHidratacion(mensaje.text())) {
+        errores.push(mensaje.text());
+      }
+    });
+    page.on('pageerror', (error) => {
+      if (esDeHidratacion(error.message)) errores.push(error.message);
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByText('$40.000')).toBeVisible();
+    await expect(page.locator('[data-aviso-extension]')).toHaveCount(0);
+    expect(errores).toEqual([]);
+  });
 });

@@ -85,6 +85,8 @@ Because `stale-while-revalidate` equals the TTL and `unstable_cache` also serves
 
 - The server cannot read `localStorage`, so the banner is always in the HTML. Users who did not close it see it without any layout shift.
 - An inline script, `SCRIPT_AVISO_EXTENSION` in `lib/aviso-extension.ts`, runs at the start of `<body>` before the first paint. If the banner was closed, it sets `data-aviso-extension-cerrado` on `<html>`, and a CSS rule in `app/globals.css` hides the banner. React removes it on hydration.
+- The same script detects whether the browser can install the extension: a desktop Chromium (the `Chromium` brand in `navigator.userAgentData`, or `Chrome/` in the user agent) that is not mobile (`userAgentData.mobile`, or Android, iPhone, iPad and the like in the user agent). If not, it sets `data-aviso-extension-incompatible` on `<html>`, the same CSS rule hides the banner, and `useAvisoExtension` reads that attribute so React does not render it after hydration. Mobile visitors and Firefox or Safari users never see it, without a flash.
+- The banner's link carries `utm_source=pulso&utm_medium=web&utm_campaign=aviso-extension` (see the README).
 - If a Content-Security-Policy is ever added, this script needs a nonce or a hash.
 
 Both preferences use the shared store in `lib/local-storage-store.ts` (`crearStoreLocal`), built for `useSyncExternalStore`.
