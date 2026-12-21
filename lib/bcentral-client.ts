@@ -255,12 +255,26 @@ export function getTtlSerieHistorica(codigo: IndicadorCodigo, lastdate: string):
 // La clave es codigo + rango de fechas; las credenciales no forman parte de
 // ella ni del valor guardado. Se eligio unstable_cache y no `use cache`
 // porque `use cache` exige activar cacheComponents en toda la app.
+//
+// unstable_cache arma su clave con el texto de la funcion que recibe
+// (cb.toString()) y la escribe entera en el log cuando falla una actualizacion
+// en segundo plano. consultarSerieHistorica, ya minificada, incluye todo
+// llamarGetSeries: mas de 1.500 caracteres por linea de log. Por eso recibe
+// una funcion enlazada con bind: su toString() es siempre
+// "function () { [native code] }", sin importar lo que haga el minificador
+// (un envoltorio de una linea no basta: el minificador le mete el cuerpo de la
+// funcion que llama). La version en CLAVE_CACHE_SERIE deja la clave estable:
+// cambiarla solo para invalidar a proposito lo ya guardado (DBO-1392).
+export const CLAVE_CACHE_SERIE = ['bcentral-serie-historica', 'v1'];
+
+const consultarSerieCacheable = consultarSerieHistorica.bind(null);
+
 export async function getSerieHistorica(
   codigo: IndicadorCodigo,
   firstdate: string,
   lastdate: string,
 ): Promise<SerieHistorica> {
-  const cacheada = unstable_cache(consultarSerieHistorica, ['bcentral-serie-historica'], {
+  const cacheada = unstable_cache(consultarSerieCacheable, CLAVE_CACHE_SERIE, {
     revalidate: getTtlSerieHistorica(codigo, lastdate),
   });
   return cacheada(codigo, firstdate, lastdate);
