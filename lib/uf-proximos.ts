@@ -1,8 +1,7 @@
 import { getSerieHistorica } from '@/lib/bcentral-client';
+import { aISO, fechaEnChile } from '@/lib/fecha-chile';
 import type { SerieHistoricaPunto } from '@/types/indicador';
 import type { UfProximos } from '@/types/uf';
-
-const ZONA_HORARIA_CHILE = 'America/Santiago';
 
 // La UF se fija por adelantado: con el IPC del mes anterior (que el INE
 // publica el dia 8, o el dia habil anterior), el Banco Central publica la
@@ -16,33 +15,9 @@ const ZONA_HORARIA_CHILE = 'America/Santiago';
 //   la muestran (ver tablaNuevaPublicada).
 const DIA_FIN_DE_TABLA = 9;
 
-interface FechaCalendario {
-  anio: number;
-  mes: number; // 1-12
-  dia: number;
-}
-
-const formatoFechaChile = new Intl.DateTimeFormat('en-CA', {
-  timeZone: ZONA_HORARIA_CHILE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-// Dia calendario de Chile en que cae un instante. "Manana" se cuenta en Chile,
-// no en UTC: a las 22:00 en Santiago ya es el dia siguiente en UTC.
-export function fechaEnChile(ahora: Date): FechaCalendario {
-  const partes = formatoFechaChile.formatToParts(ahora);
-  const valor = (tipo: Intl.DateTimeFormatPartTypes) =>
-    Number(partes.find((p) => p.type === tipo)?.value);
-  return { anio: valor('year'), mes: valor('month'), dia: valor('day') };
-}
-
-function aISO({ anio, mes, dia }: FechaCalendario): string {
-  // Date.UTC normaliza desbordes: dia 32 pasa al mes siguiente, mes 13 al
-  // anio siguiente.
-  return new Date(Date.UTC(anio, mes - 1, dia)).toISOString().slice(0, 10);
-}
+// fechaEnChile vive en lib/fecha-chile.ts; se reexporta porque otros modulos
+// la importan desde aqui.
+export { fechaEnChile };
 
 export interface VentanaUf {
   // Rango YYYY-MM-DD (inclusive) que se pide al Banco Central.

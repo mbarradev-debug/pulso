@@ -242,7 +242,7 @@ The app is deployed on Vercel through its Git integration, and `main` is the pro
 Internal documentation, in English, lives in [`docs/`](docs):
 
 - [Architecture](docs/architecture.md): layers, caching, the home page and its components.
-- [API](docs/api.md): the API contract in detail: what `fecha` means for each indicator (and why the UF can come dated tomorrow), units, missing data, the change policy, examples, errors and caching.
+- [API](docs/api.md): the API contract in detail: what `fecha` means for each indicator (and that "today" is the day in Chile), units, missing data, the change policy, examples, errors and caching.
 - [Banco Central](docs/banco-central.md): credentials, series codes and the quirks of its API.
 - [Decisions](docs/decisions.md): what was decided and why.
 
