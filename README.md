@@ -40,7 +40,7 @@ The Banco Central series code behind each indicator is in `lib/bcentral-client.t
 
 ## API
 
-Both endpoints are public, read-only and return JSON. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
+The endpoints are public, read-only and return JSON. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
 
 ### `GET /api/indicadores`
 
@@ -102,6 +102,26 @@ curl https://pulso-cyan-zeta.vercel.app/api/indicadores/dolar/2025
 - `anio`: four digits, from 1970 to the current year.
 - `200`: the series. Days without data are left out.
 - `400`: invalid `codigo` or `anio`. Body: `{ "error": "..." }`.
+- `502`: the Banco Central request failed. Body: `{ "error": "..." }`.
+
+### `GET /api/uf/proximos`
+
+The UF values already published for the days after today (Chile time). The Banco Central publishes a new table by the 9th of each month (once the IPC is out), covering the 10th to the 9th of the next month. From the 10th the series reaches the 9th of the next month; from the 1st to the 9th it reaches the 9th of the current month, plus the new table as soon as it is published. It can be empty on the 9th, before that publication.
+
+```bash
+curl https://pulso-cyan-zeta.vercel.app/api/uf/proximos
+```
+
+```json
+{
+  "serie": [
+    { "fecha": "2026-12-21T00:00:00.000Z", "valor": 41560.12 },
+    { "fecha": "2026-12-22T00:00:00.000Z", "valor": 41564.83 }
+  ]
+}
+```
+
+- `200`: the series, which can be empty.
 - `502`: the Banco Central request failed. Body: `{ "error": "..." }`.
 
 ## Stack
