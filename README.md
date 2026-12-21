@@ -106,7 +106,7 @@ curl https://pulso-cyan-zeta.vercel.app/api/indicadores/dolar/2025
 
 ### `GET /api/uf/proximos`
 
-The UF values already published for the days after today (Chile time). The Banco Central publishes them every 9th, up to the 9th of the next month, so from the 10th the series reaches the 9th of the next month, from the 1st to the 8th it reaches the 9th of the current month, and on the 9th it is empty.
+The UF values already published for the days after today (Chile time). The Banco Central publishes a new table by the 9th of each month (once the IPC is out), covering the 10th to the 9th of the next month. From the 10th the series reaches the 9th of the next month; from the 1st to the 9th it reaches the 9th of the current month, plus the new table as soon as it is published. It can be empty on the 9th, before that publication.
 
 ```bash
 curl https://pulso-cyan-zeta.vercel.app/api/uf/proximos

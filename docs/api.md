@@ -168,13 +168,12 @@ The Banco Central request failed (timeout, network error, an error `Codigo`, an 
 
 The UF values the Banco Central has already published for the days after today. It is a separate endpoint so that the frozen ones above do not change.
 
-The UF is set in advance: every 9th, the Banco Central publishes the daily values from the 10th of that month to the 9th of the next one. So, counting days in Chile (`America/Santiago`):
+The UF is set in advance. Once the INE publishes the IPC (on the 8th, or the previous business day), the Banco Central publishes the daily values from the 10th of that month to the 9th of the next one, by the 9th at the latest. So, counting days in Chile (`America/Santiago`):
 
 - From the 10th to the end of the month, the series runs from tomorrow to the 9th of the next month.
-- From the 1st to the 8th, it runs from tomorrow to the 9th of the current month.
-- On the 9th, the series is empty. The new values can appear during that day, and Pulso waits until the 10th to include them.
+- From the 1st to the 9th, it runs from tomorrow to the 9th of the current month, plus the new table (10th to the 9th of the next month) as soon as the Banco Central has published it. On the 9th, before that publication, the series is empty.
 
-Pulso never goes past that cap, because past its last publication the Banco Central may repeat the last value with status `OK`. It does not project the UF beyond what is published.
+The new table counts as published when the Banco Central's data has the 10th with a value different from the 9th. That check discards padding: past its last publication, the Banco Central may repeat the last value with status `OK`. If the month's IPC was exactly 0.0 %, the new table is flat and looks like padding, so it appears on the 10th. Pulso does not project the UF beyond what is published, and the new table shows up within about an hour of its publication (the daily-series cache).
 
 ### 200
 

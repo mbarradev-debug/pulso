@@ -28,7 +28,7 @@ Other apps, including a Chrome extension, consume these two endpoints. **Do not 
 
 The types live in `types/indicador.ts`. Changing them changes the contract. [docs/api.md](docs/api.md) is the reference that clients read: the meaning of `fecha` per cadence (including the UF dated tomorrow at night in Chile), the values of `unidad_medida`, what happens with missing data and the change policy (incompatible changes go into a new endpoint or version, never into an existing one). Keep it in step with any change to the API.
 
-`GET /api/uf/proximos` (200, 502; body `UfProximos` in `types/uf.ts`: `{ serie: { fecha, valor }[] }`) is newer and not part of the frozen table, but other apps may consume it too: do not break it, and add rather than change. It caps the series at the 9th rule in `lib/uf-proximos.ts` so the Banco Central's padding is never served as published values.
+`GET /api/uf/proximos` (200, 502; body `UfProximos` in `types/uf.ts`: `{ serie: { fecha, valor }[] }`) is newer and not part of the frozen table, but other apps may consume it too: do not break it, and add rather than change. `lib/uf-proximos.ts` only serves the new monthly table (10th to 9th) once the Banco Central's data shows it (the 10th differs from the 9th), so its padding is never served as published values.
 
 The contract tests (`*.contract.test.ts`, with their fixtures in `app/api/indicadores/_contract/`) pin it down. They mock only the global `fetch`. Modify them only with explicit approval: every other change must pass them as they are.
 
@@ -109,7 +109,7 @@ lib/
   aviso-extension.ts                Extension banner storage key and its pre-paint inline script
   bcentral-client.ts                Banco Central client and series codes
   indicadores-snapshot.ts           Snapshot builder with the in-memory per-indicator fallback
-  uf-proximos.ts                    Published-UF window (the 9th rule, Chile time) for /api/uf/proximos
+  uf-proximos.ts                    Published-UF window (monthly table, Chile time) for /api/uf/proximos
   format.ts                         CLP, US dollar, percentage and date formatting (es-CL)
   local-storage-store.ts            Shared localStorage store for useSyncExternalStore (favorites, banner)
 types/indicador.ts                  Indicator codes and API types
