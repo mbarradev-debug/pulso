@@ -26,7 +26,7 @@ Other apps, including a Chrome extension, consume these two endpoints. **Do not 
 - `codigo` must be one of `INDICADOR_CODIGOS`.
 - `anio` must be 4 digits, from 1970 to the current year.
 
-The types live in `types/indicador.ts`. Changing them changes the contract.
+The types live in `types/indicador.ts`. Changing them changes the contract. [docs/api.md](docs/api.md) is the reference that clients read: the meaning of `fecha` per cadence (including the UF dated tomorrow at night in Chile), the values of `unidad_medida`, what happens with missing data and the change policy (incompatible changes go into a new endpoint or version, never into an existing one). Keep it in step with any change to the API.
 
 `GET /api/uf/proximos` (200, 502; body `UfProximos` in `types/uf.ts`: `{ serie: { fecha, valor }[] }`) is newer and not part of the frozen table, but other apps may consume it too: do not break it, and add rather than change. It caps the series at the 9th rule in `lib/uf-proximos.ts` so the Banco Central's padding is never served as published values.
 

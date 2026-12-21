@@ -40,7 +40,7 @@ The Banco Central series code behind each indicator is in `lib/bcentral-client.t
 
 ## API
 
-The endpoints are public, read-only and return JSON. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
+The endpoints are public, read-only and return JSON. [docs/api.md](docs/api.md) is the full contract, including what each `fecha` means and the change policy. Data from the Banco Central is cached according to how often each series changes: up to 1 hour for daily series (UF, IVP, dollar, euro, TPM, copper), up to 6 hours for monthly ones (IPC, UTM, Imacec, unemployment rate) and up to 7 days for past years in the history endpoint. Error responses are never cached (`Cache-Control: no-store`).
 
 ### `GET /api/indicadores`
 
@@ -211,7 +211,7 @@ The app is deployed on Vercel through its Git integration, and `main` is the pro
 Internal documentation, in English, lives in [`docs/`](docs):
 
 - [Architecture](docs/architecture.md): layers, caching, the home page and its components.
-- [API](docs/api.md): the frozen contract in detail, with examples, errors and caching.
+- [API](docs/api.md): the API contract in detail: what `fecha` means for each indicator (and why the UF can come dated tomorrow), units, missing data, the change policy, examples, errors and caching.
 - [Banco Central](docs/banco-central.md): credentials, series codes and the quirks of its API.
 - [Decisions](docs/decisions.md): what was decided and why.
 
