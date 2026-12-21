@@ -202,6 +202,57 @@ The Banco Central request failed. The message is generic; details go only to the
 { "error": "No se pudo obtener la UF desde el Banco Central" }
 ```
 
+## `GET /api/calendario`
+
+Upcoming economic milestones in Chile, from a data file in the repository (`data/calendario-hitos.ts`), with the official source of each date. It is a separate endpoint; it does not change the frozen ones.
+
+| Parameter | Rule                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| `desde`   | Optional. A date `YYYY-MM-DD`; milestones on or after it are returned. Default: today in Chile. |
+
+What it has today: the Banco Central's 2027 calendar ([source](https://www.bcentral.cl/en/web/banco-central/news-and-publications/press/monetary-and-financial-policy-calendar)). The IPC release dates are pending until the INE publishes its 2027 calendar (Linear DBO-1416); the minutes of the meetings are not included.
+
+| `tipo` | Milestone                                                                 |
+| ------ | ------------------------------------------------------------------------- |
+| `rpm`  | Reunión de Política Monetaria: the Banco Central decides the policy rate. |
+| `ipom` | Informe de Política Monetaria.                                            |
+| `rpf`  | Reunión de Política Financiera.                                           |
+| `ief`  | Informe de Estabilidad Financiera.                                        |
+| `ipc`  | IPC release by the INE (reserved, no data yet).                           |
+
+### 200
+
+Body: `Hito[]` (`types/calendario.ts`), in ascending date order.
+
+```json
+[
+  {
+    "fecha": "2027-01-26T00:00:00.000Z",
+    "tipo": "rpm",
+    "titulo": "Reunión de Política Monetaria (25 y 26 de enero)",
+    "fuente": "https://www.bcentral.cl/en/web/banco-central/news-and-publications/press/monetary-and-financial-policy-calendar"
+  },
+  {
+    "fecha": "2027-03-30T00:00:00.000Z",
+    "tipo": "rpm",
+    "titulo": "Reunión de Política Monetaria (30 de marzo)",
+    "fuente": "https://www.bcentral.cl/en/web/banco-central/news-and-publications/press/monetary-and-financial-policy-calendar"
+  }
+]
+```
+
+- `fecha` is a calendar day in Chile sent as midnight UTC, like every other `fecha`. For a two-day meeting it is the second day, when the decision is published; `titulo` names both days.
+- `fuente` is the URL of the official publication the date was copied from.
+- The list can be empty (`[]`), for example after the last loaded milestone. Clients must accept new `tipo` values.
+
+### 400
+
+Invalid `desde`.
+
+```json
+{ "error": "desde invalido: 2027-02-30. Debe ser una fecha YYYY-MM-DD" }
+```
+
 ## Errors
 
 - Every error body is `{ "error": string }` with `Content-Type: application/json`.
@@ -212,6 +263,7 @@ The Banco Central request failed. The message is generic; details go only to the
 | Response       | `Cache-Control`                                                                                                                                            |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Snapshot, 200  | `public, s-maxage=3600, stale-while-revalidate=3600`                                                                                                       |
+| Calendar, 200  | `public, s-maxage=86400, stale-while-revalidate=86400`                                                                                                     |
 | UF ahead, 200  | `public, s-maxage=3600, stale-while-revalidate=3600`                                                                                                       |
 | History, 200   | `public, s-maxage=<ttl>, stale-while-revalidate=<ttl>`: 3,600 (daily series, current year), 21,600 (monthly series, current year) or 604,800 (closed year) |
 | Any 400 or 502 | `no-store`                                                                                                                                                 |

@@ -124,7 +124,36 @@ curl https://pulso-cyan-zeta.vercel.app/api/uf/proximos
 - `200`: the series, which can be empty.
 - `502`: the Banco Central request failed. Body: `{ "error": "..." }`.
 
-## Stack
+### `GET /api/calendario`
+
+Upcoming economic milestones: the Banco Central's monetary policy meetings (`rpm`) and reports (`ipom`), and its financial policy meetings (`rpf`) and reports (`ief`). Each one has its official source. The IPC release dates will be added when the INE publishes its 2027 calendar.
+
+```bash
+curl "https://pulso-cyan-zeta.vercel.app/api/calendario?desde=2027-01-01"
+```
+
+```json
+[
+  {
+    "fecha": "2027-01-26T00:00:00.000Z",
+    "tipo": "rpm",
+    "titulo": "Reunión de Política Monetaria (25 y 26 de enero)",
+    "fuente": "https://www.bcentral.cl/en/web/banco-central/news-and-publications/press/monetary-and-financial-policy-calendar"
+  }
+]
+```
+
+- `desde`: optional `YYYY-MM-DD`; by default, today in Chile.
+- `200`: the milestones on or after `desde`, which can be an empty list.
+- `400`: invalid `desde`. Body: `{ "error": "..." }`.
+
+#### Updating the calendar
+
+The calendar is a data file, `data/calendario-hitos.ts`, updated by hand once a year:
+
+1. The Banco Central publishes the next year's calendar of meetings and reports around September or October ("Calendario de Política Monetaria y Financiera" on bcentral.cl). The INE publishes its release calendar near the end of the year.
+2. Copy each date from the official page, never from a third-party site, and set `fuente` to its URL. For a two-day meeting, `fecha` is the second day.
+3. Update the expected dates in `data/calendario-hitos.test.ts` and run the checks.
 
 - [Next.js 16](https://nextjs.org) (App Router, Turbopack) and React 19
 - TypeScript in strict mode
