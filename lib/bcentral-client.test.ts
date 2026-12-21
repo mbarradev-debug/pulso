@@ -396,6 +396,21 @@ describe('bcentral-client', () => {
       };
     });
 
+    it('la clave es corta y no lleva el codigo de la consulta, para que el log de un fallo en segundo plano sea legible (DBO-1392)', async () => {
+      vi.mocked(fetch).mockResolvedValue(respuestaOk('F073.UFF.PRE.Z.D'));
+
+      await getSerieHistorica('uf', '2020-01-01', '2020-12-31');
+
+      const [clave] = [...guardadas.keys()];
+      expect(clave.length).toBeLessThan(300);
+      expect(clave).toContain('bcentral-serie-historica,v1');
+      expect(clave).toContain('["uf","2020-01-01","2020-12-31"]');
+      expect(clave).not.toContain('llamarGetSeries');
+      expect(clave.startsWith('function () { [native code] }-')).toBe(true);
+      expect(clave).not.toContain('si3.bcentral.cl');
+      expect(clave).not.toContain('BCENTRAL_');
+    });
+
     it('una serie valida se guarda: la segunda llamada no consulta al Banco Central', async () => {
       vi.mocked(fetch).mockResolvedValue(respuestaOk('F073.UFF.PRE.Z.D'));
 
