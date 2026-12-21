@@ -155,6 +155,8 @@ The calendar is a data file, `data/calendario-hitos.ts`, updated by hand once a 
 2. Copy each date from the official page, never from a third-party site, and set `fuente` to its URL. For a two-day meeting, `fecha` is the second day.
 3. Update the expected dates in `data/calendario-hitos.test.ts` and run the checks.
 
+## Stack
+
 - [Next.js 16](https://nextjs.org) (App Router, Turbopack) and React 19
 - TypeScript in strict mode
 - Tailwind CSS 4
