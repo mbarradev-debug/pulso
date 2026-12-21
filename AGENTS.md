@@ -26,7 +26,7 @@ Other apps, including a Chrome extension, consume these two endpoints. **Do not 
 - `codigo` must be one of `INDICADOR_CODIGOS`.
 - `anio` must be 4 digits, from 1970 to the current year.
 
-The types live in `types/indicador.ts`. Changing them changes the contract. [docs/api.md](docs/api.md) is the reference that clients read: the meaning of `fecha` per cadence (including the UF dated tomorrow at night in Chile, a known time zone bug whose fix needs approval: DBO-1415), the values of `unidad_medida`, what happens with missing data and the change policy (incompatible changes go into a new endpoint or version, never into an existing one). Keep it in step with any change to the API.
+The types live in `types/indicador.ts`. Changing them changes the contract. [docs/api.md](docs/api.md) is the reference that clients read: the meaning of `fecha` per cadence ("today" is the day in Chile, `America/Santiago`: compute it with `lib/fecha-chile.ts`, never from `new Date()` in UTC, or the UF of tomorrow leaks in at night; DBO-1415), the values of `unidad_medida`, what happens with missing data and the change policy (incompatible changes go into a new endpoint or version, never into an existing one). Keep it in step with any change to the API.
 
 `GET /api/uf/proximos` (200, 502; body `UfProximos` in `types/uf.ts`: `{ serie: { fecha, valor }[] }`) is newer and not part of the frozen table, but other apps may consume it too: do not break it, and add rather than change. `lib/uf-proximos.ts` only serves the new monthly table (10th to 9th) once the Banco Central's data shows it (the 10th differs from the 9th), so its padding is never served as published values.
 
@@ -111,6 +111,7 @@ lib/
   indicadores-snapshot.ts           Snapshot builder with the in-memory per-indicator fallback
   uf-proximos.ts                    Published-UF window (monthly table, Chile time) for /api/uf/proximos
   format.ts                         CLP, US dollar, percentage and date formatting (es-CL)
+  fecha-chile.ts                    Today and the current year in Chile (America/Santiago) for API date cutoffs
   local-storage-store.ts            Shared localStorage store for useSyncExternalStore (favorites, banner)
 types/indicador.ts                  Indicator codes and API types
 types/uf.ts                         UfProximos, the body of /api/uf/proximos
