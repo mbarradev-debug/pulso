@@ -27,7 +27,7 @@ Every `fecha` inside an `Indicador` or a `serie` is a calendar day sent as midni
 
 ### Why the UF can come dated tomorrow
 
-The UF is published in advance (every 9th, up to the 9th of the next month). The snapshot takes the latest value up to **today in UTC**, and the history of the current year ends **today in UTC**. Chile is 3 hours behind UTC in summer (4 in winter), so from 21:00 (20:00 in winter) until midnight in Chile, "today in UTC" is already tomorrow, and the snapshot serves tomorrow's UF, which is already official. For example, on 11 December 2026 at night the snapshot returned `uf.fecha` `2026-12-12T00:00:00Z`. During the rest of the day it is today's UF.
+The UF is published in advance, in monthly tables that run from the 10th to the 9th of the next month (see `/api/uf/proximos`). The snapshot takes the latest value up to **today in UTC**, and the history of the current year ends **today in UTC**. Chile is 3 hours behind UTC in summer (4 in winter), so from 21:00 (20:00 in winter) until midnight in Chile, "today in UTC" is already tomorrow, and the snapshot serves tomorrow's UF, which is already official. For example, on 11 December 2026 at night the snapshot returned `uf.fecha` `2026-12-12T00:00:00Z`. During the rest of the day it is today's UF.
 
 This is a time zone bug, not a design choice: "today" should be the day in Chile. Fixing it changes what the snapshot returns between 21:00 and midnight, which is a contract change, so it waits for an explicit decision (Linear DBO-1415). Until then, clients should read `fecha` and not assume the snapshot's UF is today's; to get the UF of a given day, pick the item with that `fecha` from the history or from `/api/uf/proximos`.
 
