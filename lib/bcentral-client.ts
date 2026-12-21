@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache';
+import { aISO, anioEnChile, fechaEnChile } from '@/lib/fecha-chile';
 import type {
   Indicador,
   IndicadorCodigo,
@@ -241,7 +242,7 @@ async function consultarSerieHistorica(
 // use la misma ventana en su Cache-Control.
 export function getTtlSerieHistorica(codigo: IndicadorCodigo, lastdate: string): number {
   const anioConsulta = Number(lastdate.slice(0, 4));
-  if (anioConsulta < new Date().getUTCFullYear()) {
+  if (anioConsulta < anioEnChile()) {
     return TTL_ANIO_CERRADO;
   }
   return SERIES[codigo].frecuencia === 'diaria' ? TTL_SERIE_DIARIA : TTL_SERIE_MENSUAL;
@@ -280,7 +281,8 @@ export async function getSerieHistorica(
 }
 
 // Fecha en formato YYYY-MM-DD (UTC), como la piden firstdate y lastdate de
-// GetSeries. La usan este cliente y la ruta del historico.
+// GetSeries. Para "hoy" usar hoyEnChileISO (lib/fecha-chile.ts), no esta
+// funcion con new Date(): en UTC, desde las 21:00 de Chile ya es manana.
 export function fechaISO(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -297,11 +299,13 @@ export async function getUltimoValor(
   options?: { diasHaciaAtras?: number },
 ): Promise<Indicador> {
   const dias = options?.diasHaciaAtras ?? 120;
-  const hoy = new Date();
-  const desde = new Date(hoy);
-  desde.setDate(desde.getDate() - dias);
+  // La ventana termina hoy en Chile, no en UTC: la UF se publica por
+  // adelantado, y desde las 21:00 de Chile (20:00 en invierno) el "hoy" UTC
+  // ya es manana y entregaria la UF de manana como la de hoy (DBO-1415).
+  const hoy = fechaEnChile(new Date());
+  const desde = aISO({ ...hoy, dia: hoy.dia - dias });
 
-  const serie = await getSerieHistorica(codigo, fechaISO(desde), fechaISO(hoy));
+  const serie = await getSerieHistorica(codigo, desde, aISO(hoy));
   const puntoOrdenado = [...serie.serie].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const ultimo = puntoOrdenado.at(-1);
 

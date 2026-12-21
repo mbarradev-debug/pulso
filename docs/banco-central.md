@@ -59,4 +59,4 @@ The client handles all of these. Do not undo them.
 - **Explicit `firstdate` and `lastdate`.** Without them the API returns the whole history of the series. The client always sends both:
   - The latest value (`getUltimoValor`) asks for the last 120 days and keeps the most recent `OK` point.
   - The history endpoint asks for 1 January to 31 December, or to today for the current year.
-- **Padding past the last publication.** Past the last published date, the API may repeat the last value with status `OK`. The client does not try to detect this.
+- **Padding past the last publication.** Past the last published date, the API may repeat the last value with status `OK`. The client does not try to detect this. `/api/uf/proximos` avoids it for the UF: it accepts a new monthly table only if the 10th differs from the 9th (`lib/uf-proximos.ts`).

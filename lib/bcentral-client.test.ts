@@ -6,8 +6,10 @@ import {
   TTL_SERIE_MENSUAL,
   fechaISO,
   getSerieHistorica,
+  getTtlSerieHistorica,
   getUltimoValor,
 } from '@/lib/bcentral-client';
+import { anioEnChile } from '@/lib/fecha-chile';
 
 // La API declara charset=ISO-8859-1 en el Content-Type. Estos helpers simulan
 // exactamente eso: codifican un string como bytes Latin-1 (no UTF-8) para que
@@ -334,6 +336,32 @@ describe('bcentral-client', () => {
       expect(url.searchParams.get('firstdate')).toBe('2026-08-13');
       expect(url.searchParams.get('lastdate')).toBe('2026-12-11');
     });
+
+    it('a las 22:30 de Chile corta en hoy de Chile, no en manana UTC (DBO-1415)', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // 22:30 del 11 de diciembre en Santiago = 01:30 del 12 en UTC.
+      vi.setSystemTime(new Date('2026-12-12T01:30:00.000Z'));
+      vi.mocked(fetch).mockResolvedValueOnce(
+        mockRespuesta({
+          Codigo: 0,
+          Descripcion: 'Success',
+          Series: {
+            descripEsp: 'Unidad de fomento (UF)',
+            descripIng: 'Unit of account (UF)',
+            seriesId: 'F073.UFF.PRE.Z.D',
+            Obs: [{ indexDateString: '11-12-2026', value: '40000', statusCode: 'OK' }],
+          },
+          SeriesInfos: [],
+        }),
+      );
+
+      const indicador = await getUltimoValor('uf');
+
+      const url = vi.mocked(fetch).mock.calls[0][0] as URL;
+      expect(url.searchParams.get('firstdate')).toBe('2026-08-13');
+      expect(url.searchParams.get('lastdate')).toBe('2026-12-11');
+      expect(indicador.fecha).toBe('2026-12-11T00:00:00.000Z');
+    });
   });
 
   it('convierte un body que no es JSON (HTML, truncado) en BancoCentralApiError', async () => {
@@ -522,11 +550,18 @@ describe('bcentral-client', () => {
       ],
     ] as const)('%s se guarda con su TTL', async (_caso, codigo, seriesId, cerrado, ttl) => {
       vi.mocked(fetch).mockResolvedValue(respuestaOk(seriesId));
-      const anio = new Date().getUTCFullYear() - (cerrado ? 1 : 0);
+      const anio = anioEnChile() - (cerrado ? 1 : 0);
 
       await getSerieHistorica(codigo, `${anio}-01-01`, `${anio}-12-31`);
 
       expect([...guardadas.values()].map((entrada) => entrada.revalidate)).toEqual([ttl]);
+    });
+
+    it('el 31 de diciembre a las 23:00 de Chile el anio que termina aun no esta cerrado', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2027-01-01T02:00:00.000Z'));
+
+      expect(getTtlSerieHistorica('dolar', '2026-12-31')).toBe(TTL_SERIE_DIARIA);
     });
 
     it('los TTL siguen la decision D4: 1 h, 6 h y 7 dias', () => {

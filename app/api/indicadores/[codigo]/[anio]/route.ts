@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import {
   BancoCentralApiError,
-  fechaISO,
   getSerieHistorica,
   getTtlSerieHistorica,
 } from '@/lib/bcentral-client';
+import { anioEnChile, hoyEnChileISO } from '@/lib/fecha-chile';
 import { INDICADOR_CODIGOS, type IndicadorCodigo } from '@/types/indicador';
 
 // Ruta dinamica: no usa `dynamic = 'force-static'` ni `revalidate`. Con
@@ -39,12 +39,12 @@ function isIndicadorCodigo(value: string): value is IndicadorCodigo {
 // Banco Central pide rangos de fechas explicitos (firstdate/lastdate), no
 // anios calendario. Se deriva el rango del anio pedido: 1 de enero a 31 de
 // diciembre, salvo que sea el anio en curso, donde se corta en "hoy" para no
-// pedir fechas futuras sin necesidad (ver docs/banco-central.md).
+// pedir fechas futuras sin necesidad (ver docs/banco-central.md). "Hoy" y el
+// anio en curso se cuentan en Chile, no en UTC: si no, desde las 21:00 la
+// serie traeria la UF de manana (DBO-1415).
 function rangoDelAnio(anio: number): { firstdate: string; lastdate: string } {
-  const hoy = new Date();
   const firstdate = `${anio}-01-01`;
-  const finDeAnio = new Date(Date.UTC(anio, 11, 31));
-  const lastdate = anio === hoy.getUTCFullYear() ? fechaISO(hoy) : fechaISO(finDeAnio);
+  const lastdate = anio === anioEnChile() ? hoyEnChileISO() : `${anio}-12-31`;
   return { firstdate, lastdate };
 }
 
@@ -62,7 +62,7 @@ export async function GET(
   }
 
   const anioNum = /^\d{4}$/.test(anio) ? Number(anio) : NaN;
-  const anioMaximo = new Date().getFullYear();
+  const anioMaximo = anioEnChile();
   if (Number.isNaN(anioNum) || anioNum < MIN_ANIO || anioNum > anioMaximo) {
     return respuestaError(
       `anio invalido: ${anio}. Debe ser un numero de 4 digitos entre ${MIN_ANIO} y ${anioMaximo}`,
