@@ -81,8 +81,10 @@ body {
   animation: fade-in 200ms ease-out;
 }
 
-/* Aviso de la extension ya cerrado: lo oculta desde el primer pintado, antes
-   de hidratar. El atributo lo pone SCRIPT_AVISO_EXTENSION (lib/aviso-extension.ts). */
-[data-aviso-extension-cerrado] [data-aviso-extension] {
+/* Aviso de la extension ya cerrado, o en un navegador que no puede instalarla
+   (movil, no Chromium de escritorio): lo oculta desde el primer pintado, antes
+   de hidratar. Los atributos los pone SCRIPT_AVISO_EXTENSION (lib/aviso-extension.ts). */
+[data-aviso-extension-cerrado] [data-aviso-extension],
+[data-aviso-extension-incompatible] [data-aviso-extension] {
   display: none;
 }

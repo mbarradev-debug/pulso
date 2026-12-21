@@ -74,8 +74,8 @@ Short records of the decisions that shape Pulso, newest last. Each one says what
 
 ## Inline script for the extension banner
 
-**Decision:** an inline script at the start of `<body>` hides the extension banner before the first paint when the user closed it.
-**Why:** the server cannot read `localStorage`. Rendering the banner only on the client would push the page down for everyone who has not closed it, so the server always sends it and the script hides it early. **If a Content-Security-Policy is ever added, this script needs a nonce or a hash**, or the closed banner will flash again.
+**Decision:** an inline script at the start of `<body>` hides the extension banner before the first paint when the user closed it, or when the browser cannot install the extension (mobile, or not a desktop Chromium).
+**Why:** the server cannot read `localStorage`. Rendering the banner only on the client would push the page down for everyone who has not closed it, so the server always sends it and the script hides it early. **If a Content-Security-Policy is ever added, this script needs a nonce or a hash**, or the closed banner will flash again and mobile visitors will see it.
 
 ## Other decisions
 

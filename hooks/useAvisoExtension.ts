@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { AVISO_EXTENSION_STORAGE_KEY } from '@/lib/aviso-extension';
+import { ATRIBUTO_AVISO_INCOMPATIBLE, AVISO_EXTENSION_STORAGE_KEY } from '@/lib/aviso-extension';
 import { crearStoreLocal } from '@/lib/local-storage-store';
 
 // El servidor no puede leer localStorage y envia el aviso en el HTML
@@ -15,12 +15,22 @@ const store = crearStoreLocal<boolean>({
   valorServidor: false,
 });
 
+// Si el navegador puede instalar la extension. La decide SCRIPT_AVISO_EXTENSION
+// antes del primer pintado y la deja como atributo en <html>; aqui solo se lee,
+// para no repetir la deteccion. No cambia durante la visita, asi que no hay
+// nada a que suscribirse. El servidor no sabe el navegador: envia el aviso en
+// el HTML (true) y el CSS lo oculta a quien no puede instalarla.
+const sinSuscripcion = () => () => {};
+const esCompatible = () => !document.documentElement.hasAttribute(ATRIBUTO_AVISO_INCOMPATIBLE);
+const compatibleEnServidor = () => true;
+
 export function useAvisoExtension() {
   const cerrado = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
+  const compatible = useSyncExternalStore(sinSuscripcion, esCompatible, compatibleEnServidor);
 
   const cerrarAviso = useCallback(() => {
     store.set(true);
   }, []);
 
-  return { cerrado, cerrarAviso };
+  return { cerrado, compatible, cerrarAviso };
 }

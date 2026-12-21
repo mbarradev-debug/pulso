@@ -2,23 +2,26 @@
 
 import { useAvisoExtension } from '@/hooks/useAvisoExtension';
 
+// Los UTM dejan ver en el Developer Dashboard de la Chrome Web Store cuantas
+// visitas a la ficha vienen de este aviso (convencion en el README).
 const EXTENSION_URL =
-  'https://chromewebstore.google.com/detail/pulso-uf-y-d%C3%B3lar/opakpmmcepebnccjjkhkgioopeadgihp';
+  'https://chromewebstore.google.com/detail/pulso-uf-y-d%C3%B3lar/opakpmmcepebnccjjkhkgioopeadgihp?utm_source=pulso&utm_medium=web&utm_campaign=aviso-extension';
 
 export function ExtensionBanner() {
-  const { cerrado, cerrarAviso } = useAvisoExtension();
+  const { cerrado, compatible, cerrarAviso } = useAvisoExtension();
 
-  if (cerrado) return null;
+  if (cerrado || !compatible) return null;
 
   return (
     // data-aviso-extension: el CSS lo oculta antes de hidratar si el aviso
-    // ya estaba cerrado (ver lib/aviso-extension.ts).
+    // ya estaba cerrado o el navegador no puede instalar la extension (ver
+    // lib/aviso-extension.ts).
     <div
       data-aviso-extension
       className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded border border-accent/30 bg-accent-soft px-4 py-3 sm:flex-nowrap"
     >
       <p className="text-sm text-foreground">
-        ¿Prefieres ver el dólar y la UF sin abrir el navegador? Instala la extensión{' '}
+        ¿Prefieres ver el dólar y la UF sin abrir otra pestaña? Instala la extensión{' '}
         <a
           href={EXTENSION_URL}
           target="_blank"
